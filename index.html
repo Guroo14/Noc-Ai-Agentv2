@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NOC GPT V8.0 — Professional NOC AI Workspace</title>
+  <title>NOC GPT V9.0 — Autonomous NOC Copilot</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script type="importmap">
   {
@@ -667,7 +667,7 @@ function v70UnifiedReport(d,rows=[],vision=null,visionStatus='not requested',rec
  if(d.mode==='handover'){const active=(d.incidents||[]).filter(i=>i.status!=='resolved');const resolved=(d.incidents||[]).filter(i=>i.status==='resolved');const follow=['### ცვლის პრიორიტეტული შეჯამება','დაბრუნებულ ჩანაწერებში: აქტიური/სხვა სტატუსით '+active.length+', დახურული '+resolved.length+'.','აქტიური ინციდენტები: '+(active.map(i=>'#'+safeFact(i.number)+' '+safeFact(i.title)).join('; ')||'ამ შედეგებში არ არის')+'.','დახურული ინციდენტებისთვის ტექნიკური აღდგენა ცალკე გადაამოწმეთ. სრული ცვლის დაფარვა და Jira/პროვაიდერის სტატუსები არ დასტურდება.'];for(const i of d.incidents||[]){const r=records.find(r=>r.id===i.id&&r.platform===d.platform);if(r?.action)follow.push('#'+safeFact(i.number)+' — ადრე შენახული მომხმარებლის შენიშვნა: '+r.action+' (მიმდინარე სტატუსი გადასამოწმებელია).');}report+='\n\n'+follow.join('\n\n');}
  if(visionStatus!=='not requested')report=report.replace('Groq API: არ გამოძახებულა. ფაქტობრივი ანგარიში ადგილობრივად შედგა; ინციდენტის მონაცემები Groq-ს არ გადაეცა.','ფაქტობრივი PagerDuty/Grafana/Runbook ანგარიში ადგილობრივად შედგა. სქრინშოტის დამუშავების სტატუსი: '+v70Text(visionStatus)+'. გარე მოდელს ინციდენტის ჩანაწერები და Runbook-ები ამ ვიზუალური მოთხოვნით არ გადაეცა.');return report;}
 
-function v641Trace(route,steps){return '### Execution Trace — V7.0 (ადგილობრივი შესრულება)\n'+['route='+route.platform+'; '+route.reason,...steps].map(x=>'- '+x).join('\n');}
+function v641Trace(route,steps){return '### Execution Trace — V9.0 (ადგილობრივი შესრულება)\n'+['route='+route.platform+'; '+route.reason,...steps].map(x=>'- '+x).join('\n');}
 function v641Direct(q,route){const a=v64Activity(q);if(!route.direct||!a||a.current===null||a.baseline===null)return null;const result=a.change===null?'გამოთვლა შეუძლებელია: საბაზისო მნიშვნელობა დადებითი უნდა იყოს.':`აქტივობის ${a.change>=0?'შემცირება':'ზრდა'}: **${Math.abs(a.change).toFixed(2)}%**.`;return `### პროგრამული გამოთვლა\n- ბოლო 24 საათი: ${a.current}\n- საშუალო დღიური აქტივობა: ${a.baseline}\n- ფორმულა: (${a.baseline} − ${a.current}) / ${a.baseline} × 100\n\n${result}\n\n`+v641Trace(route,['v64Activity: parsed supplied values','v64Change: JavaScript calculation executed','RAG: skipped','Grafana / PagerDuty: skipped','Groq API: skipped']);}
 function v64Intent(q){const s=v63CleanQuestion(q),simulation=/სატესტო|სიმულაცი|simulation|test scenario|test incident/i.test(s);const p=v641Route(s).platform;return {platform:p,simulation,kind:v63RdsRequest(s)?'rds':p==='aviator'&&/აქტივობ|activity|traffic/i.test(s)?'activity':/handover|გადაბარება/i.test(s)?'handover':'general'};}
 function v64Change(current,baseline){if(!Number.isFinite(current)||!Number.isFinite(baseline)||current<0||baseline<=0)return null;return (baseline-current)/baseline*100;}
@@ -1247,6 +1247,17 @@ function v80Persist(chats,active){localStorage.setItem(V80_KEY,JSON.stringify({v
 function v80Title(prompt){return v80Clean(prompt,100).replace(/\s+/g,' ').trim()||'Screenshot investigation';}
 function v80Search(chats,q){const k=q.trim().toLowerCase();return chats.filter(c=>!k||[c.title,...c.turns.flatMap(t=>[t.prompt,t.answer])].some(v=>v.toLowerCase().includes(k))).sort((a,b)=>b.updated-a.updated);}
 
+// V9 local intelligence. Never expands the Bridge's authorization scope.
+const V90_LEVELS=['instant','thinking','deep'];
+function v90SafeIncidents(items,platform){return (Array.isArray(items)?items:[]).filter(i=>v70Identity(i,platform)).slice(0,20).map(i=>v70CleanRecord({...i,platform})).filter(Boolean);}
+function v90ValidList(d,p){return d?.schema==='noc-live-v65'&&d.mode==='list'&&d.platform===p&&Array.isArray(d.incidents)&&Array.isArray(d.audit)&&Array.isArray(d.errors)&&!d.errors.length&&d.audit.some(a=>a.service==='PagerDuty'&&a.http===200)&&!d.audit.some(a=>a.service==='PagerDuty'&&a.http!==200);}
+function v90Related(i,p,list){if(!v70Identity(i,p))return [];const start=Date.parse(i.createdAt),end=Number.isFinite(Date.parse(i.resolvedAt))?Math.min(Date.parse(i.resolvedAt),start+86400000):start+3600000;return v90SafeIncidents(list,p).filter(r=>r.id!==i.id&&v70Title(r.service)===v70Title(i.service)&&Date.parse(r.createdAt)>=start-3600000&&Date.parse(r.createdAt)<=end+3600000).sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt)).slice(0,8);}
+function v90Timeline(i){const a=Date.parse(i.createdAt),b=Date.parse(i.resolvedAt);if(!Number.isFinite(a))return ['დაწყების დრო უცნობია.'];const out=['- '+evidenceTime(i.createdAt)+' — PagerDuty: ინციდენტი შეიქმნა.'];if(i.status==='resolved'&&Number.isFinite(b)&&b>=a)out.push('- '+evidenceTime(i.resolvedAt)+' — PagerDuty: დახურულია (არა დამოუკიდებელი აღდგენის მტკიცებულება).');else out.push('- მიმდინარე PagerDuty სტატუსი: '+safeFact(i.status)+'.');return out;}
+function v90Assess(i,inv,rows,vision){const e=v70Evidence(i,inv,rows,vision);const linked=e.metrics.filter(m=>m.linked),fine=linked.filter(m=>m.resolution),phases=fine.filter(m=>['before','during','after'].every(k=>Number.isFinite(m.phases[k]?.mean)&&m.phases[k]?.samples>0));return {identity:v70Identity(i,incidentPlatform(i)),rule:e.rule,runbook:e.runbook.length,series:e.metrics.length,linked:linked.length,fine:fine.length,phases:phases.length,logs:e.logs,vision:!!vision,root:'unverified',recovery:'unverified'};}
+function v90Escalation(i,rows){const title=v70Title(i.title);const a=rows.find(r=>v70Title(String(r.text||'').split('\n').slice(1).join('\n').trim())===title);if(!a)return 'ესკალაციის კონკრეტული ინსტრუქცია ვერ დადასტურდა; გამოიყენეთ კომპანიის მოქმედი პროცედურა.';const m=String(a.label||'').match(/^\[R\d+\]\s+(.+?)\s+\/ part (\d+)\s+\//);if(!m)return 'კონკრეტული ესკალაციის პროცედურა დაუდასტურებელია.';const adjacent=rows.filter(r=>{const x=String(r.label||'').match(/^\[R\d+\]\s+(.+?)\s+\/ part (\d+)\s+\//);return x&&x[1]===m[1]&&Math.abs(Number(x[2])-Number(m[2]))<=2;});const candidates=adjacent.filter(r=>/ესკალაცი|escalat|P[1-4]\b/i.test(String(r.text||'').split('\n').slice(1).join('\n')));return candidates.length?'მიმდებარე პროცედურული კონტექსტი (გადაამოწმეთ კონკრეტულ ალერტთან კავშირი; ავტომატური ესკალაცია არ შესრულებულა): '+candidates.map(r=>String(r.label).match(/^\[R\d+\]/)?.[0]+' '+v70Text(String(r.text).split('\n').slice(1).join('\n'))).join('; '):'კონკრეტული გუნდი, ვადა და პრიორიტეტი არ დადასტურდა.';}
+function v90Report(d,rows,vision,level,related,relatedStatus,visuals){if(d.mode!=='investigate'||!v70Identity(d.incidents?.[0],d.platform))return '';const i=d.incidents[0],inv=d.investigations?.find(x=>x.incident?.id===i.id),a=v90Assess(i,inv,rows,vision);const b=['### V9 — მტკიცებულებების შემოწმება','რეჟიმი: '+level,'იდენტობა: '+(a.identity?'დადასტურებული':'უცნობი')+'; წესის სათაურით დამთხვევა: '+(a.rule?'კი':'არა')+'; შესაბამისი პროცედურული ამონარიდები: '+a.runbook+'.','სერიები: '+a.series+'; ზუსტად დაკავშირებული: '+a.linked+'; საკმარისი გარჩევადობით: '+a.fine+'; სამივე ფაზის სტატისტიკით: '+a.phases+'.','ლოგების შეზღუდული აგრეგირებული წყაროები: '+a.logs+'. მიზეზი და სრული აღდგენა: დაუდასტურებელი.'];if(level!=='instant')b.push('### ინციდენტის ქრონოლოგია',...v90Timeline(i),'### ესკალაციის კონტექსტი',v90Escalation(i,rows));if(level==='deep')b.push('### დროით ახლო შემთხვევები — კორელაციის კანდიდატები',relatedStatus,...related.map(r=>'- #'+r.number+' '+r.title+' · '+evidenceTime(r.createdAt)+' · '+r.status),'დროითი დამთხვევა არ ნიშნავს საერთო გამომწვევ მიზეზს.');if(visuals.length>1){b.push('### მრავალსურათიანი დაკვირვება — დაუდასტურებელი',...visuals.map((v,k)=>'- სურათი '+(k+1)+': '+(v?Object.entries(v).filter(([,s])=>s).map(([key,s])=>key+': '+v70Text(s)).join('; '):'გამოსადეგი ვიზუალური შედეგი არ არის.')),'სურათების განსხვავებული დრო, ერთეული და პანელის იდენტობა გადაამოწმეთ; რაოდენობრივი შედარება ავტომატურად არ დასტურდება.');}return b.join('\n\n');}
+function v90WatchSummary(rows,previous){const old=new Map(previous.map(x=>[x.id,x.status]));return rows.map(r=>({...r,change:!old.has(r.id)?'new to this view':old.get(r.id)!==r.status?'status changed':'unchanged'}));}
+
 function App() {
     const [workspaceView, setWorkspaceView] = useState('console');
     const [activeModeId, setActiveModeId] = useState('general_chat');
@@ -1357,6 +1368,26 @@ function App() {
         }
     };
     const [attachedPhoto, setAttachedPhoto] = useState(null);
+    const [v90Level,setV90Level]=useState('thinking');
+    const [v90ExtraPhotos,setV90ExtraPhotos]=useState([]);
+    const [v90Center,setV90Center]=useState(false);
+    const [v90Watch,setV90Watch]=useState([]);
+    const [v90WatchPlatform,setV90WatchPlatform]=useState('setantabet');
+    const [v90WatchNotice,setV90WatchNotice]=useState('Not checked');
+    const [v90WatchBusy,setV90WatchBusy]=useState(false);
+    const [v90Monitor,setV90Monitor]=useState(false);
+    const v90WatchLock=useRef(false),v90WatchRef=useRef([]),v90WatchEpoch=useRef(0);
+    const [v90Tasks,setV90Tasks]=useState([]),[v90TaskText,setV90TaskText]=useState('');
+    const [v90MemoryQuery,setV90MemoryQuery]=useState('');
+    const v90ReadWatch=async()=>{
+      if(v90WatchLock.current||v80Lock.current||isLoading||!bridgeConsent)return;
+      const p=v90WatchPlatform,epoch=v90WatchEpoch.current;
+      v90WatchLock.current=true;setV90WatchBusy(true);setV90WatchNotice('Reading bounded recent PagerDuty list…');
+      try{const r=await bridgeMessage({type:'NOC_LIVE_V65',mode:'list',platform:p,limit:10});if(epoch!==v90WatchEpoch.current)return;if(!v90ValidList(r.data,p))throw Error('Unverified or failed response');const rows=v90WatchSummary(v90SafeIncidents(r.data.incidents,p),v90WatchRef.current);v90WatchRef.current=rows;setV90Watch(rows);setV90WatchNotice('Checked '+evidenceTime(r.data.at)+' · latest returned records, not all active incidents'+(r.data.partial?' · partial list':''));}catch(e){if(epoch===v90WatchEpoch.current)setV90WatchNotice('Check failed — previous records are stale.');}finally{v90WatchLock.current=false;setV90WatchBusy(false);}
+    };
+    useEffect(()=>{if(!v90Monitor||!bridgeConsent)return;const id=setInterval(()=>{if(document.visibilityState==='visible'&&!v80Lock.current&&!v90WatchLock.current)v90ReadWatch();},120000);return()=>clearInterval(id);},[v90Monitor,bridgeConsent,v90WatchPlatform,bridgeId]);
+    useEffect(()=>{if(!bridgeConsent){v90WatchEpoch.current++;setV90Monitor(false);setV90Watch([]);v90WatchRef.current=[];setV90WatchNotice('Sharing not approved');}},[bridgeConsent]);
+    
     const [photoError, setPhotoError] = useState('');
     const [photoDragOver, setPhotoDragOver] = useState(false);
     const photoFileInputRef = useRef(null);
@@ -1368,13 +1399,14 @@ function App() {
         try {
             const loaded = await readDashboardImage(file);
             if(generation!==v80PhotoGeneration.current)return;
-            setAttachedPhoto(loaded);
+            setAttachedPhoto(loaded);setV90ExtraPhotos([]);
             setPhotoError('');
         }
         catch (err) {
             if(generation===v80PhotoGeneration.current)setPhotoError(err.message);
         }
     };
+    const v90AttachFiles=async files=>{if(v80Lock.current)return;const list=Array.from(files||[]).slice(0,3);if(!list.length)return;const generation=++v80PhotoGeneration.current;try{const photos=[];for(const f of list)photos.push(await readDashboardImage(f));if(generation!==v80PhotoGeneration.current)return;setAttachedPhoto(photos[0]);setV90ExtraPhotos(photos.slice(1));setPhotoError('');}catch(e){if(generation===v80PhotoGeneration.current)setPhotoError(e.message);}};
     const [v80Initial]=useState(v80Load);
     const [v80Chats,setV80Chats]=useState(()=>v80Initial.chats.length?v80Initial.chats:[v80New()]);
     const [v80Active,setV80Active]=useState(()=>v80Initial.chats.some(c=>c.id===v80Initial.active)?v80Initial.active:v80Initial.chats[0]?.id||'');
@@ -1535,6 +1567,7 @@ function App() {
     const handleAnalyzeCore = async (overridePrompt = null, overrideModeId = null, v80Regen = false) => {
         const rawInput = overridePrompt !== null ? overridePrompt : inputText;
         const photoToSend = overridePrompt === null ? attachedPhoto : null;
+        const extra90=photoToSend?v90ExtraPhotos:[];
         if (isLoading || (!rawInput.trim() && !photoToSend))
             return;
         setV70Record(null);setV70MemoryNotice('');setV70VisualAttached(false);
@@ -1553,6 +1586,7 @@ function App() {
         if(route641.direct){engine642='direct_calculation';retrieval642='skipped (direct calculation)';setWorkspaceView('console');error642('');sources642([]);setRagReason('V6.8 direct calculation; unsupported or incomplete values');emit642('ადგილობრივი გამოთვლისთვის საჭირო მნიშვნელობები ვერ ამოიცნო ან ფორმატი მხარდაჭერილი არ არის.\n\n'+v641Trace(route641,['RAG: skipped','Groq API: skipped','Grafana / PagerDuty: skipped']));return;}
         const live65=v65LiveIntent(sanitizeInput(rawInput).sanitized,route641,ultimateAttached?.incident);
         if(live65?.mode==='investigate'&&route641.platform==='unknown'&&ultimateAttached?.incident&&live65.incidentId===ultimateAttached.incident.id&&!live65.incidentNumber&&!live65.problem){route641={...route641,platform:incidentPlatform(ultimateAttached.incident)||'unknown',reason:'attached incident context (pending verification)'};}
+        if(extra90.length&&live65?.mode!=='investigate'){setResponse('მრავალი სქრინშოტისთვის მიუთითეთ ინციდენტი. არცერთი სურათი არ გაგზავნილა.');return;}
         if(live65 && (!photoToSend||live65.mode==='investigate')){
           engine642='live_'+live65.mode;setWorkspaceView('console');setIsLoading(true);error642('');emit642('');sources642([]);retrieval642='skipped (live list or pending incident binding)';
           if(!['setantabet','aviator','setanta_sports'].includes(route641.platform)&&!(route641.platform==='unknown'&&live65.mode==='investigate'&&(live65.incidentId||live65.incidentNumber||live65.problem))){emit642('რეალური მონაცემებისთვის მიუთითეთ ერთი კონკრეტული პლატფორმა. ქსელური მოთხოვნა არ შესრულებულა.');setIsLoading(false);return;}
@@ -1566,7 +1600,7 @@ function App() {
             const i=d.incidents[0],query=String(i.title||'');const rr=v642Retrieve(ragRows,query,route641.platform,true,null);const meaningful=[...new Set(query.toLowerCase().match(/[a-z0-9]{3,}/g)||[])].filter(w=>!['firing','alert','technical','error','spike','incident','above','below','provider','seconds','minutes','setanta','bet'].includes(w));const relevant=rr.hits.filter(r=>meaningful.some(w=>new RegExp('(?:^|[^a-z0-9])'+w+'(?:$|[^a-z0-9])','i').test(String(r.title)+' '+String(r.text))));const deep=v67DeepRows(ragRows,relevant,route641.platform,query);selected=ragSelect(deep,9500);retrieval642=`scope=${route641.platform}; indexed=${rr.total}; platform eligible=${rr.scoped}; candidates=${rr.hits.length}; title matched=${relevant.length}; neighbor candidates=${deep.length}; passes=${rr.plan?.passes||0}; local only`;sources642(selected);
            }else retrieval642='skipped (list/catalog/handover, no incident, explicit bypass, or local context not approved)';
            setRagReason(retrieval642);
-           let vision70=null,visionStatus70='not requested';
+           let vision70=null,visionStatus70='not requested';const visuals90=[];
            if(photoToSend){
              visionStatus70='არ გაგზავნილა: ინციდენტი ან ვიზუალური ავტორიზაცია დაუდასტურებელია';
              if(d.mode==='investigate'&&v70Identity(d.incidents[0],d.platform)&&approvedContext&&groqApproved&&apiKey.trim()){
@@ -1577,9 +1611,18 @@ function App() {
                }
              }
            }
+           if(photoToSend)visuals90.push(vision70);
+           if(extra90.length&&d.mode==='investigate'&&v70Identity(d.incidents[0],d.platform)&&approvedContext&&groqApproved&&apiKey.trim()){
+             for(const ph of extra90){const ok=window.confirm('Company permits sending this additional screenshot ONLY to Groq Vision? Redact secrets and personal data before approval.');let observation=null;if(v70VisionAllowed(ph,approvedContext,groqApproved,ok)){try{observation=v70ParseVision(await api642(v70VisionPayload(ph),apiKey));}catch{}}visuals90.push(observation);}
+           }
+           let related90=[],relatedStatus90='დამატებითი ისტორიული მოთხოვნა არ შესრულებულა.';
+           if(v90Level==='deep'&&d.mode==='investigate'&&v70Identity(d.incidents[0],d.platform)&&!/(?:არ\s+გამოიყენო|არ\s+გამოიყენოთ|do not use|without)\s+PagerDuty/i.test(rawInput)){
+             try{const rr=await bridgeMessage({type:'NOC_LIVE_V65',platform:d.platform,mode:'list',limit:10});if(!v90ValidList(rr.data,d.platform))throw Error('Unverified list');related90=v90Related(d.incidents[0],d.platform,rr.data.incidents);const n=rr.data.audit.filter(x=>x.service==='PagerDuty');pd642+=`; დამატებითი სიის HTTP პასუხები=${n.filter(x=>Number.isInteger(x.http)).length}`;relatedStatus90='ბოლო 7 დღის მაქს. 10 დაბრუნებული ჩანაწერიდან, იმავე სერვისზე და ინციდენტის გარშემო 1 საათში: '+related90.length+' კანდიდატი. '+(rr.data.partial?'სია ნაწილობრივია. ':'')+'ძველი ინციდენტი შესაძლოა საერთოდ არ იყოს ამ ძიების ფანჯარაში.';}catch{relatedStatus90='დამატებითი ისტორიული სია ვერ დადასტურდა; ქსელური შედეგი უცნობია.';}
+           }
            if(d.mode==='investigate'&&v70Identity(d.incidents[0],d.platform)){const i=d.incidents[0];setV70Record(v70CleanRecord({...i,platform:d.platform}));setV70VisualAttached(Boolean(photoToSend));}
-           emit642(v70UnifiedReport(d,selected,vision70,visionStatus70,v70UseMemory?v70LoadMemory():[]));
-           if(photoToSend)setAttachedPhoto(null);
+           const base90=v70UnifiedReport(d,selected,vision70,visionStatus70,v70UseMemory?v70LoadMemory():[]);const check90=v90Report(d,selected,vision70,v90Level,related90,relatedStatus90,visuals90);
+           emit642(base90+(check90?'\n\n'+check90:''));
+           if(photoToSend){setAttachedPhoto(null);setV90ExtraPhotos([]);}
           }catch(e){liveAudit642='bridge response unavailable; HTTP attempts unknown';pd642='unknown (no verified extension response)';bridgeAttempts642='unknown';bridgeReceived642='unknown';emit642('Extension-ის პასუხი ვერ მივიღეთ. HTTP სტატუსი და რეალური მოთხოვნების რაოდენობა უცნობია. '+safeFact(e.message));}
           finally{setIsLoading(false);}return;
         }
@@ -1769,7 +1812,7 @@ function App() {
         }
         } catch(err) { error642(sanitizeInput(String(err.message||err)).sanitized); setIsLoading(false); }
     };
-    const v80Reset=()=>{v80PhotoGeneration.current++;setResponse('');setInputText('');setAttachedPhoto(null);setPhotoError('');setUltimateAttached(null);setBridgeSummary(null);setChatHistory([]);setRagLast([]);setRagReason('New chat context');setV70Record(null);setV70VisualAttached(false);setV70MemoryNotice('');setErrorMsg('');setRedactedWarnings([]);setDetectedModeBadge('');setV80Resume(false);setV80Fresh(false);setActiveModeId('general_chat');setWorkspaceView('console');setMobileMenuOpen(false);};
+    const v80Reset=()=>{v80PhotoGeneration.current++;setV90ExtraPhotos([]);setResponse('');setInputText('');setAttachedPhoto(null);setPhotoError('');setUltimateAttached(null);setBridgeSummary(null);setChatHistory([]);setRagLast([]);setRagReason('New chat context');setV70Record(null);setV70VisualAttached(false);setV70MemoryNotice('');setErrorMsg('');setRedactedWarnings([]);setDetectedModeBadge('');setV80Resume(false);setV80Fresh(false);setActiveModeId('general_chat');setWorkspaceView('console');setMobileMenuOpen(false);};
     const v80Open=id=>{if(v80Lock.current)return;v80Reset();setV80Active(id);const c=v80Chats.find(x=>x.id===id);if(c)setChatHistory(c.context||[]);};
     const v80Create=()=>{if(v80Lock.current)return;const c=v80New();v80Reset();setV80Chats(old=>[c,...old]);setV80Active(c.id);};
     const v80Rename=c=>{if(v80Lock.current)return;const t=window.prompt('Chat title',c.title);if(t?.trim())setV80Chats(old=>old.map(x=>x.id===c.id?{...x,title:v80Title(t)}:x));};
@@ -1778,7 +1821,7 @@ function App() {
     const v80Feedback=(tid,value)=>setV80Chats(old=>old.map(c=>c.id===v80Current.id?{...c,turns:c.turns.map(t=>t.id===tid?{...t,feedback:t.feedback===value?'':value}:t)}:c));
     const v80Export=()=>{const blob=new Blob([JSON.stringify({version:1,chats:v80Chats.map(v80Normalize)},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='noc-gpt-chats-private.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
     const handleAnalyze=async(overridePrompt=null,overrideModeId=null,regen=false)=>{
-       if(v80Lock.current||isLoading)return;
+       if(v80Lock.current||isLoading||v90WatchLock.current)return;
        const raw=overridePrompt!==null?String(overridePrompt):inputText;
        const photo=overridePrompt===null&&!!attachedPhoto;
        if(!raw.trim()&&!photo)return;
@@ -1803,10 +1846,16 @@ function App() {
     const v80Copy=async text=>{try{await navigator.clipboard.writeText(text);setV80Notice('Copied');}catch{setV80Notice('Clipboard unavailable — select the text manually.');}};
     const h8=React.createElement;
     const v80Transcript=h8('section',{className:'v80-transcript'},
-       !v80Current.turns.length&&!v80Pending&&h8('div',{className:'v80-welcome'},h8('div',{className:'v80-kicker'},'NOC GPT / V8.0'),h8('h2',null,'რით დაგეხმარო?'),h8('p',null,'Incident investigation · Jira · Handover · Runbooks'),h8('div',{className:'v80-suggestions'},...['გამოიძიე ინციდენტი #','მომიმზადე 12-საათიანი Handover','ამიხსენი ალერტის ტექნიკური არსი'].map(t=>h8('button',{key:t,onClick:()=>setInputText(t)},t)))),
+       !v80Current.turns.length&&!v80Pending&&h8('div',{className:'v80-welcome'},h8('div',{className:'v80-kicker'},'NOC GPT / V9.0'),h8('h2',null,'რით დაგეხმარო?'),h8('p',null,'Incident investigation · Jira · Handover · Runbooks'),h8('div',{className:'v80-suggestions'},...['გამოიძიე ინციდენტი #','მომიმზადე 12-საათიანი Handover','ამიხსენი ალერტის ტექნიკური არსი'].map(t=>h8('button',{key:t,onClick:()=>setInputText(t)},t)))),
        ...v80Current.turns.map((t,i)=>h8('article',{key:t.id,className:'v80-turn'},h8('div',{className:'v80-user'},t.prompt,t.photo&&h8('small',null,' · Screenshot (not retained)')),h8('div',{className:'v80-answer'},h8('div',{className:'v80-kicker'},'NOC GPT'),!(v80Fresh&&i===v80Current.turns.length-1&&!v80Busy&&response)&&h8(MarkdownView,{content:t.answer}),h8('div',{className:'v80-actions'},h8('button',{onClick:()=>v80Copy(t.answer)},'Copy'),h8('button',{onClick:()=>v80Feedback(t.id,'up'),'aria-pressed':t.feedback==='up'},'Helpful'),h8('button',{onClick:()=>v80Feedback(t.id,'down'),'aria-pressed':t.feedback==='down'},'Not helpful'),i===v80Current.turns.length-1&&h8('button',{disabled:v80Busy||t.photo||t.bound||!!ultimateAttached||!!bridgeSummary||!!attachedPhoto,onClick:v80Regenerate},'Regenerate'))))),
        v80Pending&&h8('article',{className:'v80-turn'},h8('div',{className:'v80-user'},v80Pending),h8('p',{className:'v80-kicker',role:'status'},'Investigating… waiting for validated response')));
-    const v80Sidebar=h8('section',{className:'v80-sidebar'},h8('div',{className:'v80-brand'},'NOC GPT',h8('small',null,' / V8.0')),h8('button',{className:'v80-new',disabled:v80Busy,onClick:v80Create},'+ New chat'),h8('input',{className:'v80-search',placeholder:'Search chats…',value:v80Query,onChange:e=>setV80Query(e.target.value)}),h8('div',{className:'v80-kicker'},'CONVERSATIONS'),h8('div',{className:'v80-history'},...v80Search(v80Chats,v80Query).map(c=>h8('div',{key:c.id,className:'v80-chatrow '+(c.id===v80Current.id?'selected':'')},h8('button',{disabled:v80Busy,onClick:()=>v80Open(c.id),title:c.title},c.title),h8('button',{disabled:v80Busy,onClick:()=>v80Rename(c),title:'Rename'},'✎'),h8('button',{disabled:v80Busy,onClick:()=>v80Delete(c),title:'Delete'},'×')))),h8('label',{className:'v80-check'},h8('input',{type:'checkbox',checked:v80Save,onChange:e=>v80ToggleSave(e.target.checked)}),'Save chats on this device'),h8('button',{className:'v80-small',onClick:v80Export},'Export private chat history'),h8('button',{className:'v80-small',onClick:()=>setV80Theme(v80Theme==='dark'?'light':'dark')},v80Theme==='dark'?'☀ Light mode':'☾ Dark mode'),v80Notice&&h8('p',{className:'v80-notice',role:'status'},v80Notice));
+    const v90CenterUI=h8('details',{className:'v80-tools',open:v90Center,onToggle:e=>setV90Center(e.currentTarget.open)},h8('summary',null,'V9 Intelligence Center'),h8('div',{className:'v80-tools-inner space-y-3'},
+      h8('label',null,'Investigation depth ',h8('select',{value:v90Level,disabled:v80Busy,onChange:e=>setV90Level(e.target.value),className:'bg-slate-800 border rounded p-1'},...V90_LEVELS.map(x=>h8('option',{key:x,value:x},x)))),h8('p',{className:'text-xs'},'Instant: evidence check · Thinking: timeline + escalation context · Deep: additional bounded PagerDuty correlation. Same approved Bridge limits.'),
+      h8('h3',null,'Incident watchlist · recent returned records'),h8('select',{value:v90WatchPlatform,disabled:v90WatchBusy,onChange:e=>{v90WatchEpoch.current++;setV90WatchPlatform(e.target.value);v90WatchRef.current=[];setV90Watch([]);setV90WatchNotice('Not checked');}},...['setantabet','aviator','setanta_sports'].map(p=>h8('option',{key:p,value:p},p))),
+      h8('button',{className:'v80-small',disabled:v90WatchBusy||v80Busy||!bridgeConsent,onClick:v90ReadWatch},'Refresh incident watchlist'),h8('label',{className:'v80-check'},h8('input',{type:'checkbox',checked:v90Monitor,disabled:!bridgeConsent,onChange:e=>{if(!e.target.checked||window.confirm('Company permits periodic read-only PagerDuty checks while this page is visible?'))setV90Monitor(e.target.checked);}}),'Visible-page polling (2 min)'),h8('p',{role:'status',className:'text-xs'},v90WatchNotice),...v90Watch.map(r=>h8('div',{key:r.id,className:'border rounded p-2'},h8('p',null,'#'+r.number+' '+r.title+' · '+r.status+' · '+r.change),h8('button',{className:'v80-small',disabled:v80Busy||v90WatchBusy,onClick:()=>{setUltimateAttached(null);setInputText('პლატფორმა: '+r.platform+'\nგამოიძიე ინციდენტი #'+r.number);}},'Prepare investigation'))),
+      h8('h3',null,'Verified memory · cross-chat'),h8('input',{placeholder:'Search verified incident memory',value:v90MemoryQuery,onChange:e=>setV90MemoryQuery(e.target.value),className:'v80-search',disabled:!v70UseMemory}),...(!v70UseMemory?[]:v70LoadMemory().filter(r=>!v90MemoryQuery||[r.title,r.cause,r.service,r.number].some(v=>String(v).toLowerCase().includes(v90MemoryQuery.toLowerCase()))).slice(0,8)).map(r=>h8('div',{key:r.platform+r.id,className:'border rounded p-2'},h8('p',null,'#'+r.number+' '+r.title+' · '+r.platform),h8('p',{className:'text-xs'},'User-verified note (historical): '+(r.cause||'No cause saved')))),
+      h8('h3',null,'Shift tasks · this tab only'),h8('input',{placeholder:'New shift task',className:'v80-search',value:v90TaskText,onChange:e=>setV90TaskText(e.target.value)}),h8('button',{className:'v80-small',onClick:()=>{const t=v80Clean(v90TaskText,250).trim();if(t&&v90Tasks.length<30){setV90Tasks(old=>[...old,{id:crypto.randomUUID(),text:t,done:false}]);setV90TaskText('');}}},'Add task'),...v90Tasks.map(t=>h8('label',{className:'v80-check',key:t.id},h8('input',{type:'checkbox',checked:t.done,onChange:e=>setV90Tasks(old=>old.map(x=>x.id===t.id?{...x,done:e.target.checked}:x))}),t.text)),h8('button',{className:'v80-small',onClick:()=>v80Copy(v90Tasks.map(t=>(t.done?'[x] ':'[ ] ')+t.text).join('\n'))},'Copy shift tasks'),h8('button',{className:'v80-small',disabled:v80Busy,onClick:()=>setInputText('პლატფორმა: '+v90WatchPlatform+'\nმომიმზადე ბოლო 12 საათის Handover')},'Prepare 12h handover')));
+    const v80Sidebar=h8('section',{className:'v80-sidebar'},h8('div',{className:'v80-brand'},'NOC GPT',h8('small',null,' / V9.0')),h8('button',{className:'v80-new',disabled:v80Busy,onClick:v80Create},'+ New chat'),h8('input',{className:'v80-search',placeholder:'Search chats…',value:v80Query,onChange:e=>setV80Query(e.target.value)}),v90CenterUI,h8('div',{className:'v80-kicker'},'CONVERSATIONS'),h8('div',{className:'v80-history'},...v80Search(v80Chats,v80Query).map(c=>h8('div',{key:c.id,className:'v80-chatrow '+(c.id===v80Current.id?'selected':'')},h8('button',{disabled:v80Busy,onClick:()=>v80Open(c.id),title:c.title},c.title),h8('button',{disabled:v80Busy,onClick:()=>v80Rename(c),title:'Rename'},'✎'),h8('button',{disabled:v80Busy,onClick:()=>v80Delete(c),title:'Delete'},'×')))),h8('label',{className:'v80-check'},h8('input',{type:'checkbox',checked:v80Save,onChange:e=>v80ToggleSave(e.target.checked)}),'Save chats on this device'),h8('button',{className:'v80-small',onClick:v80Export},'Export private chat history'),h8('button',{className:'v80-small',onClick:()=>setV80Theme(v80Theme==='dark'?'light':'dark')},v80Theme==='dark'?'☀ Light mode':'☾ Dark mode'),v80Notice&&h8('p',{className:'v80-notice',role:'status'},v80Notice));
 
     return (React.createElement("div", { className: "v80-shell min-h-screen bg-slate-950 text-slate-100 flex flex-col" },
         React.createElement("header", { className: "sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-4 py-2.5 space-y-2" },
@@ -1819,7 +1868,7 @@ function App() {
                     React.createElement("div", null,
                         React.createElement("h1", { className: "text-sm sm:text-base font-bold text-white" },
                             "NOC GPT ",
-                            React.createElement("span", { className: "text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 ml-1" }, "V8.0 · Professional Workspace")),
+                            React.createElement("span", { className: "text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 ml-1" }, "V9.0 · Autonomous Copilot")),
                         React.createElement("p", { className: "text-[11px] text-slate-400 hidden sm:block" }, "SetantaBet Grafana + PagerDuty \u2022 Photo Input \u2022 Smart Chat")),
                     React.createElement("div", { className: "hidden md:flex items-center bg-slate-950 border border-slate-800 rounded-lg p-0.5 ml-3 text-xs" },
                         React.createElement("button", { onClick: () => setWorkspaceView('console'), className: `px-3 py-1.5 rounded-md font-semibold flex items-center gap-1.5 ${workspaceView === 'console' ? 'bg-cyan-500/20 text-cyan-300' : 'text-slate-400'}` },
@@ -2006,10 +2055,10 @@ function App() {
                     React.createElement("div", { onDragOver: e => { e.preventDefault(); setPhotoDragOver(true); }, onDragLeave: e => { e.preventDefault(); setPhotoDragOver(false); }, onDrop: e => {
                             e.preventDefault();
                             setPhotoDragOver(false);
-                            handleAttachPhotoFile(e.dataTransfer?.files?.[0]);
+                            v90AttachFiles(e.dataTransfer?.files);
                         }, className: `rounded-xl border border-dashed p-3 transition-colors ${photoDragOver ? 'border-cyan-400 bg-cyan-500/10' : 'border-slate-700 bg-slate-950/60'}` },
-                        React.createElement("input", { ref: photoFileInputRef, type: "file", accept: "image/png,image/jpeg,image/webp", className: "hidden", onChange: e => {
-                                handleAttachPhotoFile(e.target.files?.[0]);
+                        React.createElement("input", { ref: photoFileInputRef, type: "file", multiple:true, accept: "image/png,image/jpeg,image/webp", className: "hidden", onChange: e => {
+                                v90AttachFiles(e.target.files);
                                 e.target.value = '';
                             } }),
                         React.createElement("div", { className: "flex flex-wrap items-center justify-between gap-3" },
@@ -2025,10 +2074,11 @@ function App() {
                                 React.createElement("span", { className: "truncate font-mono text-emerald-300" },
                                     attachedPhoto.name,
                                     " \u2014 \u10DB\u10D6\u10D0\u10D3\u10D0\u10D0 \u10D2\u10D0\u10E1\u10D0\u10D2\u10D6\u10D0\u10D5\u10DC\u10D0\u10D3"),
-                                React.createElement("button", { type: "button", disabled: isLoading, onClick: () => setAttachedPhoto(null), className: "text-red-300 hover:text-red-200 flex items-center gap-1" },
+                                React.createElement("button", { type: "button", disabled: isLoading, onClick: () => {setAttachedPhoto(null);setV90ExtraPhotos([]);v80PhotoGeneration.current++;}, className: "text-red-300 hover:text-red-200 flex items-center gap-1" },
                                     React.createElement(Trash2, { className: "w-3.5 h-3.5" }),
                                     " \u10EC\u10D0\u10E8\u10DA\u10D0")),
                             React.createElement("img", { src: attachedPhoto.preview, alt: "Attached preview", className: "max-h-80 w-full object-contain rounded-lg border border-slate-700 bg-slate-900" }))),
+                        v90ExtraPhotos.length>0 && React.createElement("p",{className:"text-xs text-cyan-300"},"Additional screenshots: "+v90ExtraPhotos.length+" (incident only; separate consent for each)"),
                         photoError && React.createElement("p", { role: "alert", className: "mt-2 text-xs text-red-300" }, photoError)),
                     React.createElement("div", { className: "flex items-center justify-between" },
                         React.createElement("span", { className: "text-xs text-slate-400" },
