@@ -1428,3 +1428,196 @@ function App() {
         React.createElement("div", { className: "flex-1 flex" },
             React.createElement("aside", { className: `${mobileMenuOpen ? 'fixed inset-y-24 left-0 z-20 block' : 'hidden'} lg:block lg:static w-72 bg-slate-900 border-r border-slate-800 p-3 space-y-1 overflow-y-auto shrink-0` },
                 React.createElement("div", { className: "px-2 py-1 text-[11px] font-bold uppercase text-cyan-400" }, "Company Tools / Aviator"),
+                COMPANY_SOP_MODES.map(m => {
+                    const Icon = m.icon;
+                    const active = workspaceView === 'console' && activeModeId === m.id;
+                    return (React.createElement("button", { key: m.id, onClick: () => { setWorkspaceView('console'); setActiveModeId(m.id); setMobileMenuOpen(false); }, className: `w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left ${active ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/40' : 'text-slate-200 hover:bg-slate-800'}` },
+                        React.createElement(Icon, { className: "w-4 h-4 shrink-0 text-emerald-400" }),
+                        React.createElement("div", { className: "min-w-0 flex-1" },
+                            React.createElement("div", { className: "text-xs font-semibold truncate" },
+                                m.number,
+                                " ",
+                                m.name),
+                            React.createElement("div", { className: "text-[11px] text-slate-400 truncate" }, m.kaName))));
+                }),
+                React.createElement("button", { onClick: () => { setWorkspaceView('kb'); setMobileMenuOpen(false); }, className: "w-full flex items-center justify-between px-3 py-2.5 mt-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-bold" },
+                    React.createElement("span", { className: "flex items-center gap-2" },
+                        React.createElement(Database, { className: "w-4 h-4" }),
+                        " Runbook-\u10D4\u10D1\u10D8\u10E1 \u10D3\u10D0\u10DB\u10D0\u10E2\u10D4\u10D1\u10D0"),
+                    React.createElement("span", { className: "px-2 py-0.5 rounded-full bg-slate-950" }, kbDocs.length)),
+                React.createElement("div", { className: "pt-3 mt-2 border-t border-slate-800 px-2 py-1 text-[11px] font-bold uppercase text-slate-500" }, "Chat & NOC AI Modes"),
+                CORE_NOC_MODES.map(m => {
+                    const Icon = m.icon;
+                    const active = workspaceView === 'console' && activeModeId === m.id;
+                    return (React.createElement("button", { key: m.id, onClick: () => { setWorkspaceView('console'); setActiveModeId(m.id); setMobileMenuOpen(false); }, className: `w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left ${active ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30' : 'text-slate-300 hover:bg-slate-800/70'}` },
+                        React.createElement(Icon, { className: "w-4 h-4 shrink-0 text-slate-400" }),
+                        React.createElement("div", { className: "min-w-0 flex-1" },
+                            React.createElement("div", { className: "text-xs font-semibold truncate" },
+                                m.number,
+                                ". ",
+                                m.name),
+                            React.createElement("div", { className: "text-[11px] text-slate-400 truncate" }, m.kaName))));
+                })),
+            React.createElement("main", { className: "flex-1 p-4 sm:p-6 max-w-6xl mx-auto w-full space-y-5 overflow-y-auto" }, workspaceView === 'kb' ? (React.createElement("div", { className: "space-y-5" },
+                React.createElement("div", { className: "flex flex-wrap items-center justify-between gap-3" },
+                    React.createElement("div", null,
+                        React.createElement("h2", { className: "text-xl font-bold text-white" }, "Company Runbooks (Zero Re-Hosting)"),
+                        React.createElement("p", { className: "text-xs text-slate-400" }, "\u10D3\u10D0\u10D0\u10DB\u10D0\u10E2\u10D4\u10D7 \u10D0\u10EE\u10D0\u10DA\u10D8 Runbook \u10DE\u10D8\u10E0\u10D3\u10D0\u10DE\u10D8\u10E0 \u10D0\u10E5\u10D4\u10D3\u10D0\u10DC \u10D0\u10DC \u10E9\u10D0\u10E1\u10D5\u10D8\u10D7 Chat JSON \u2014 \u10D7\u10D0\u10D5\u10D8\u10D3\u10D0\u10DC \u10D3\u10D0\u10F0\u10DD\u10E1\u10D7\u10D5\u10D0 \u10D0\u10E0\u10D0\u10E1\u10D3\u10E0\u10DD\u10E1 \u10D3\u10D0\u10D2\u10ED\u10D8\u10E0\u10D3\u10D4\u10D1\u10D0\u10D7!")),
+                    React.createElement("div", { className: "flex gap-2" },
+                        React.createElement("button", { onClick: () => {
+                                const blob = new Blob([JSON.stringify(kbDocs, null, 2)], { type: 'application/json' });
+                                const a = document.createElement('a');
+                                a.href = URL.createObjectURL(blob);
+                                a.download = 'noc-company-runbooks-backup.json';
+                                a.click();
+                            }, className: "px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-cyan-300 border border-slate-700 flex items-center gap-1.5" },
+                            React.createElement(Download, { className: "w-3.5 h-3.5" }),
+                            " Export Backup (.json)"))),
+                kbSaveNotice && React.createElement("div", { className: "bg-emerald-500/15 border border-emerald-500/40 rounded-xl p-3 text-xs text-emerald-300" }, kbSaveNotice),
+                kbErrorNotice && React.createElement("div", { className: "bg-red-500/15 border border-red-500/40 rounded-xl p-3 text-xs text-red-300" }, kbErrorNotice),
+                React.createElement("div", { className: "bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4" },
+                    React.createElement("div", { className: "flex flex-wrap gap-2 border-b border-slate-800 pb-3" },
+                        React.createElement("button", { onClick: () => setKbImportTab('smart_ai'), className: `px-3 py-1.5 rounded-lg text-xs font-semibold ${kbImportTab === 'smart_ai' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-slate-950 text-slate-400'}` }, "\uD83E\uDD16 AI Smart Importer (\u10E2\u10D4\u10E5\u10E1\u10E2\u10D8\u10E1 \u10E9\u10D0\u10E1\u10DB\u10D0)"),
+                        React.createElement("button", { onClick: () => setKbImportTab('chat_json'), className: `px-3 py-1.5 rounded-lg text-xs font-semibold ${kbImportTab === 'chat_json' ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40' : 'bg-slate-950 text-slate-400'}` }, "\u26A1 Chat JSON Sync"),
+                        React.createElement("button", { onClick: () => setKbImportTab('manual'), className: `px-3 py-1.5 rounded-lg text-xs font-semibold ${kbImportTab === 'manual' ? 'bg-slate-800 text-white' : 'bg-slate-950 text-slate-400'}` }, "\u2795 \u10EE\u10D4\u10DA\u10D8\u10D7 \u10D3\u10D0\u10DB\u10D0\u10E2\u10D4\u10D1\u10D0")),
+                    kbImportTab === 'smart_ai' && (React.createElement("form", { onSubmit: handleSmartAIImport, className: "space-y-3" },
+                        React.createElement("textarea", { rows: 6, value: smartRawInput, onChange: e => setSmartRawInput(e.target.value), placeholder: "\u10E9\u10D0\u10D0\u10D9\u10DD\u10DE\u10D8\u10E0\u10D4\u10D7 \u10DC\u10D4\u10D1\u10D8\u10E1\u10DB\u10D8\u10D4\u10E0\u10D8 Runbook-\u10D8\u10E1 \u10DC\u10D4\u10D3\u10DA\u10D8 \u10E2\u10D4\u10E5\u10E1\u10E2\u10D8 \u2014 AI \u10D7\u10D0\u10D5\u10D0\u10D3 \u10D3\u10D0\u10D0\u10E1\u10E2\u10E0\u10E3\u10E5\u10E2\u10E3\u10E0\u10D8\u10E0\u10D4\u10D1\u10E1 \u10D3\u10D0 \u10E8\u10D4\u10D8\u10DC\u10D0\u10EE\u10D0\u10D5\u10E1...", className: "w-full bg-slate-950 border border-slate-700 rounded-lg p-3 text-xs font-mono text-slate-200", required: true }),
+                        React.createElement("button", { type: "submit", disabled: isStructuringKB, className: "px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold" }, isStructuringKB ? 'AI ამუშავებს...' : '🤖 AI სტრუქტურირება და შენახვა'))),
+                    kbImportTab === 'chat_json' && (React.createElement("form", { onSubmit: handleChatJsonSync, className: "space-y-3" },
+                        React.createElement("textarea", { rows: 5, value: chatJsonInput, onChange: e => setChatJsonInput(e.target.value), placeholder: '\u10E9\u10D0\u10E1\u10D5\u10D8\u10D7 \u10E9\u10D0\u10E2\u10E8\u10D8 \u10DB\u10DD\u10EA\u10D4\u10DB\u10E3\u10DA\u10D8 JSON \u10D9\u10DD\u10D3\u10D8 \u10D0\u10DC \u10E1\u10D0\u10E0\u10D4\u10D6\u10D4\u10E0\u10D5\u10DD JSON \u10E4\u10D0\u10D8\u10DA\u10D8\u10E1 \u10E8\u10D8\u10D2\u10D7\u10D0\u10D5\u10E1\u10D8...', className: "w-full bg-slate-950 border border-slate-700 rounded-lg p-3 text-xs font-mono text-cyan-200", required: true }),
+                        React.createElement("button", { type: "submit", className: "px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold" }, "JSON-\u10D8\u10E1 \u10E8\u10D4\u10DC\u10D0\u10EE\u10D5\u10D0"))),
+                    kbImportTab === 'manual' && (React.createElement("form", { onSubmit: handleManualAdd, className: "space-y-3" },
+                        React.createElement("div", { className: "grid grid-cols-1 sm:grid-cols-3 gap-2" },
+                            React.createElement("input", { placeholder: "ID (\u10DB\u10D0\u10D2: RB-SETANTABET-002)", value: kbForm.id, onChange: e => setKbForm({ ...kbForm, id: e.target.value }), className: "bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" }),
+                            React.createElement("input", { placeholder: "\u10E1\u10D0\u10D7\u10D0\u10E3\u10E0\u10D8 *", value: kbForm.title, onChange: e => setKbForm({ ...kbForm, title: e.target.value }), className: "bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white", required: true }),
+                            React.createElement("input", { placeholder: "\u10E1\u10D4\u10E0\u10D5\u10D8\u10E1\u10D8", value: kbForm.service, onChange: e => setKbForm({ ...kbForm, service: e.target.value }), className: "bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" })),
+                        React.createElement("div",{className:"flex flex-wrap gap-2"},React.createElement("select",{className:"bg-slate-950 border border-slate-700 rounded p-2 text-xs",value:kbForm.platform,onChange:e=>setKbForm({...kbForm,platform:e.target.value})},["Aviator","SetantaBet","all"].map(p=>React.createElement("option",{key:p,value:p},p))),React.createElement("input",{className:"bg-slate-950 border border-slate-700 rounded p-2 text-xs",placeholder:"Version",value:kbForm.version||"1.0",onChange:e=>setKbForm({...kbForm,version:e.target.value})})),
+                        React.createElement("textarea", { rows: 5, placeholder: "Runbook-\u10D8\u10E1 \u10E2\u10D4\u10E5\u10E1\u10E2\u10D8 *", value: kbForm.content, onChange: e => setKbForm({ ...kbForm, content: e.target.value }), className: "w-full bg-slate-950 border border-slate-700 rounded-lg p-3 text-xs font-mono text-slate-200", required: true }),
+                        React.createElement("button", { type: "submit", className: "px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold" }, "\u10E8\u10D4\u10DC\u10D0\u10EE\u10D5\u10D0")))),
+                React.createElement("section",{className:"bg-slate-900 border border-cyan-800 rounded-xl p-4 space-y-3"},
+                    React.createElement("h3",{className:"font-bold text-cyan-300"},"V6.2 · Deterministic RAG Diagnostics"),
+                    React.createElement("p",{className:"text-xs text-slate-300"},`${kbDocs.length} documents · ${ragRows.length} chunks · ${ragStatus} · BM25 + bilingual concept vectors (not neural embeddings)`),
+                    React.createElement("input",{className:"w-full bg-slate-950 border border-slate-700 rounded p-2 text-sm",placeholder:"Local search / ქართული ან English",value:ragQuery,onChange:e=>setRagQuery(e.target.value)}),
+                    React.createElement("select",{className:"bg-slate-950 border border-slate-700 rounded p-2 text-xs",value:ragPlatform,onChange:e=>setRagPlatform(e.target.value)},["all","Aviator","SetantaBet"].map(p=>React.createElement("option",{key:p,value:p},p))),
+                    React.createElement("p",{className:"text-xs text-slate-400"},"Local preview only; no API call. Chat uses platform filter and explicit approved context. Scores are relevance, not factual confidence."),
+                    ragQuery.trim()&&!ragPreview.length&&React.createElement("p",{className:"text-xs text-amber-300"},"No relevant chunk found."),
+                    ...ragPreview.map(r=>React.createElement("details",{key:r.key,className:"bg-slate-950 p-2 rounded text-xs"},React.createElement("summary",{className:"cursor-pointer text-cyan-300"},`${r.key} · ${r.title} · rank ${r.score.toFixed(3)} · BM25 ${r.bm.toFixed(2)} · cosine ${r.sem.toFixed(2)}`),React.createElement("pre",{className:"whitespace-pre-wrap text-slate-300 mt-2"},r.text))),
+                    React.createElement("p",{className:"text-xs text-slate-400"},"Last chat selection: "+(ragLast.map(r=>r.label).join(" | ")||"none")+" | "+ragReason)),
+                React.createElement("div", { className: "space-y-3" }, kbDocs.map(d => (React.createElement("div", { key: d.id, className: "bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2" },
+                    React.createElement("div", { className: "flex items-center justify-between" },
+                        React.createElement("div", { className: "flex items-center gap-2" },
+                            React.createElement("span", { className: "px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-xs font-bold" }, d.id),
+                            React.createElement("span", { className: "font-semibold text-sm text-white" }, d.title)),
+                        React.createElement("button",{className:"text-xs text-cyan-300",onClick:()=>{setKbImportTab("manual");setKbForm({...d,content:String(d.content||''),title:String(d.title||''),service:String(d.service||''),category:d.category||'Runbook',severity:d.severity||'P2 - High',platform:d.platform||'all'});}},"Edit / update"),
+                        d.id !== 'RB-AVIATOR-001' && d.id !== 'RB-AVIATOR-002' && d.id !== 'RB-SETANTABET-001' && (React.createElement("button", { onClick: () => persistKB(kbDocs.filter(x => x.id !== d.id)), className: "text-slate-400 hover:text-red-400" },
+                            React.createElement(Trash2, { className: "w-4 h-4" })))),
+                    React.createElement("pre", { className: "text-xs font-mono text-slate-300 bg-slate-950 p-3 rounded-lg max-h-56 overflow-y-auto whitespace-pre-wrap" }, d.content))))))) : (React.createElement("div", { className: "space-y-5" },
+                React.createElement(AviatorWorkspace, {bridgeId}),
+                React.createElement(UltimateMonitor, {bridgeId, setBridgeId, bridgeMessage, bridgeConsent, setBridgeConsent, onAttach: value => {setUltimateAttached(value);setActiveModeId('incident_investigator');setInputText('მოცემულ მტკიცებულებებზე დაყრდნობით გამოიძიე ინციდენტი ან აღწერე არჩეული პანელები. თუ მონაცემები საკმარისია, მოამზადე მოკლე ქართული Jira კომენტარი. არ გამოიგონო მიზეზი, აღდგენის დრო ან რაოდენობა.');}, attached:ultimateAttached, onClear:()=>setUltimateAttached(null), isLoading}),
+                React.createElement("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    React.createElement("div", { className: "flex flex-wrap items-center gap-2" },
+                        React.createElement("div", null,
+                            React.createElement("h2", { className: "text-xl font-bold text-white" },
+                                currentMode.number,
+                                ". ",
+                                currentMode.name,
+                                " ",
+                                React.createElement("span", { className: "text-sm font-normal text-slate-400" },
+                                    "(",
+                                    currentMode.kaName,
+                                    ")")),
+                            React.createElement("p", { className: "text-xs text-slate-400" }, currentMode.description)),
+                        detectedModeBadge && (React.createElement("span", { className: "px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 text-xs font-mono" }, detectedModeBadge))),
+                    React.createElement("select", { value: environment, onChange: e => setEnvironment(e.target.value), className: "bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white" },
+                        React.createElement("option", { value: "Production" }, "Env: Production"),
+                        React.createElement("option", { value: "Staging" }, "Env: Staging"))),
+                activeModeId === 'aviator_report_helper' && (React.createElement(AviatorReportBuilderWidget, { isLoading: isLoading, onValidateWithAI: p => { setInputText(p); handleAnalyze(p, 'aviator_report_helper'); } })),
+                activeModeId === 'aviator_url_validator' && (React.createElement(AviatorUrlValidatorWidget, { isLoading: isLoading, onSendToAI: p => { setInputText(p); handleAnalyze(p, 'aviator_url_validator'); } })),
+                activeModeId === 'noc_mentor' && (React.createElement("div", { className: "bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2" },
+                    React.createElement("div", { className: "flex flex-wrap gap-2" }, MENTOR_LEVELS.map(lvl => (React.createElement("button", { key: lvl, onClick: () => setMentorLevel(lvl), className: `px-2.5 py-1 rounded text-xs ${mentorLevel === lvl ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40' : 'bg-slate-950 text-slate-400'}` }, lvl)))),
+                    React.createElement("div", { className: "flex flex-wrap gap-2 pt-2" }, MENTOR_TOPICS.map(t => (React.createElement("button", { key: t, onClick: () => handleAnalyze(`მასწავლე "${t}" (${mentorLevel}) კომპანიის Runbook-ების მიხედვით.`, 'noc_mentor'), className: "px-2.5 py-1 rounded bg-emerald-500/10 text-emerald-300 text-xs" },
+                        "+ ",
+                        t)))))),
+                React.createElement("div", { className: "bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" },
+                    React.createElement("p", {className:"text-xs text-slate-400"}, "Send / Enter sends text to Groq via Ultimate Bridge. Only send approved data."),
+                    React.createElement("label", {className:"flex items-center gap-2 text-xs"}, React.createElement("input", {type:"checkbox",checked:approvedContext,onChange:e=>{setApprovedContext(e.target.checked);if(!e.target.checked)setChatHistory([]);}}), "Company approved sending attached photos and matching Runbook context to Groq (this page session)"),
+                    React.createElement("textarea", { rows: 5, value: inputText, onChange: e => setInputText(e.target.value), onKeyDown: e => {
+                            if (e.key === 'Enter' && !e.shiftKey && !isLoading && (inputText.trim() || attachedPhoto)) {
+                                e.preventDefault();
+                                handleAnalyze();
+                            }
+                        }, onPaste: e => {
+                            const pastedFile = Array.from(e.clipboardData?.items || []).find(item => item.kind === 'file' && item.type.startsWith('image/'));
+                            if (pastedFile) {
+                                e.preventDefault();
+                                handleAttachPhotoFile(pastedFile.getAsFile());
+                            }
+                        }, placeholder: currentMode.placeholder, className: "w-full bg-slate-950 border border-slate-700 rounded-lg p-3 text-sm font-mono text-slate-100" }),
+                    React.createElement("div", { onDragOver: e => { e.preventDefault(); setPhotoDragOver(true); }, onDragLeave: e => { e.preventDefault(); setPhotoDragOver(false); }, onDrop: e => {
+                            e.preventDefault();
+                            setPhotoDragOver(false);
+                            handleAttachPhotoFile(e.dataTransfer?.files?.[0]);
+                        }, className: `rounded-xl border border-dashed p-3 transition-colors ${photoDragOver ? 'border-cyan-400 bg-cyan-500/10' : 'border-slate-700 bg-slate-950/60'}` },
+                        React.createElement("input", { ref: photoFileInputRef, type: "file", accept: "image/png,image/jpeg,image/webp", className: "hidden", onChange: e => {
+                                handleAttachPhotoFile(e.target.files?.[0]);
+                                e.target.value = '';
+                            } }),
+                        React.createElement("div", { className: "flex flex-wrap items-center justify-between gap-3" },
+                            React.createElement("div", { className: "flex items-center gap-2 text-xs text-slate-300" },
+                                React.createElement(Upload, { className: "w-4 h-4 text-cyan-400 shrink-0" }),
+                                React.createElement("span", null,
+                                    "\u10E4\u10DD\u10E2\u10DD\u10E1 / \u10E1\u10E5\u10E0\u10D8\u10DC\u10E8\u10DD\u10E2\u10D8\u10E1 \u10E9\u10D0\u10E1\u10DB\u10D0 \u2014 PNG, JPG, WebP (\u10DB\u10D0\u10E5\u10E1. 8 MB). \u10E8\u10D4\u10D2\u10D8\u10EB\u10DA\u10D8\u10D0\u10D7 \u10D0\u10D8\u10E0\u10E9\u10D8\u10DD\u10D7, \u10E9\u10D0\u10D0\u10D2\u10D3\u10DD\u10D7 \u10D0\u10DC ",
+                                    React.createElement("code", { className: "text-cyan-300" }, "Ctrl+V"),
+                                    "-\u10D8\u10D7 \u10E9\u10D0\u10E1\u10D5\u10D0\u10D7.")),
+                            React.createElement("button", { type: "button", disabled: isLoading, onClick: () => photoFileInputRef.current?.click(), className: "px-3 py-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 text-xs font-semibold disabled:opacity-50" }, "\uD83D\uDCF7 \u10E4\u10DD\u10E2\u10DD\u10E1 \u10D3\u10D0\u10DB\u10D0\u10E2\u10D4\u10D1\u10D0")),
+                        attachedPhoto && (React.createElement("div", { className: "mt-3 space-y-2" },
+                            React.createElement("div", { className: "flex items-center justify-between gap-2 text-xs text-slate-300" },
+                                React.createElement("span", { className: "truncate font-mono text-emerald-300" },
+                                    attachedPhoto.name,
+                                    " \u2014 \u10DB\u10D6\u10D0\u10D3\u10D0\u10D0 \u10D2\u10D0\u10E1\u10D0\u10D2\u10D6\u10D0\u10D5\u10DC\u10D0\u10D3"),
+                                React.createElement("button", { type: "button", disabled: isLoading, onClick: () => setAttachedPhoto(null), className: "text-red-300 hover:text-red-200 flex items-center gap-1" },
+                                    React.createElement(Trash2, { className: "w-3.5 h-3.5" }),
+                                    " \u10EC\u10D0\u10E8\u10DA\u10D0")),
+                            React.createElement("img", { src: attachedPhoto.preview, alt: "Attached preview", className: "max-h-80 w-full object-contain rounded-lg border border-slate-700 bg-slate-900" }))),
+                        photoError && React.createElement("p", { role: "alert", className: "mt-2 text-xs text-red-300" }, photoError)),
+                    React.createElement("div", { className: "flex items-center justify-between" },
+                        React.createElement("span", { className: "text-xs text-slate-400" },
+                            "Active KB: ",
+                            React.createElement("strong", { className: "text-emerald-400" },
+                                kbDocs.length,
+                                " Runbooks"),
+                            " | Secret Masking: ",
+                            React.createElement("strong", { className: "text-emerald-400" }, "ON")),
+                        React.createElement("button", { onClick: () => handleAnalyze(), disabled: isLoading || (!inputText.trim() && !attachedPhoto), className: "px-5 py-2 rounded-lg bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 disabled:opacity-50 text-white text-sm font-semibold flex items-center gap-2" }, isLoading ? React.createElement(React.Fragment, null,
+                            React.createElement(Activity, { className: "w-4 h-4 animate-spin" }),
+                            " \u10DB\u10D8\u10DB\u10D3\u10D8\u10DC\u10D0\u10E0\u10D4\u10DD\u10D1\u10E1 \u10DE\u10D0\u10E1\u10E3\u10EE\u10D8...") : React.createElement(React.Fragment, null,
+                            React.createElement(Play, { className: "w-4 h-4 fill-current" }),
+                            " \u10D2\u10D0\u10D2\u10D6\u10D0\u10D5\u10DC\u10D0 / \u10D0\u10DC\u10D0\u10DA\u10D8\u10D6\u10D8")))),
+                redactedWarnings.length > 0 && (React.createElement("div", { className: "bg-amber-500/10 border border-amber-500/40 rounded-xl p-3 text-xs text-amber-200" },
+                    "\uD83D\uDD12 \u10D3\u10D0\u10D8\u10E4\u10D0\u10E0\u10D0 \u10E1\u10D4\u10DC\u10E1\u10D8\u10E2\u10D8\u10E3\u10E0\u10D8 \u10DB\u10DD\u10DC\u10D0\u10EA\u10D4\u10DB\u10D4\u10D1\u10D8: ",
+                    React.createElement("span", { className: "font-mono" }, redactedWarnings.join(', ')))),
+                errorMsg && (React.createElement("div", { className: "bg-red-500/10 border border-red-500/40 rounded-xl p-4 text-sm text-red-300 flex items-center justify-between" },
+                    React.createElement("span", null, errorMsg),
+                    React.createElement("button", { onClick: () => !SECURE_MODE && setSettingsOpen(true), className: "px-3 py-1.5 rounded bg-slate-800 text-cyan-300 text-xs font-semibold" }, "API Key Setup"))),
+                response && !isLoading && (React.createElement("div", { className: "bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-xl" },
+                    React.createElement("div", { className: "px-4 py-3 bg-slate-950 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2" },
+                        React.createElement("span", { className: "text-sm font-semibold text-white" }, "AI \u10DE\u10D0\u10E1\u10E3\u10EE\u10D8"),
+                        React.createElement("div", { className: "flex gap-2" },
+                            extractedWA && (React.createElement("button", { onClick: () => { navigator.clipboard.writeText(extractedWA); setCopiedWA(true); setTimeout(() => setCopiedWA(false), 1800); }, className: "px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 text-xs" }, copiedWA ? 'WhatsApp დაკოპირდა!' : 'Copy WhatsApp')),
+                            extractedJira && (React.createElement("button", { onClick: () => { navigator.clipboard.writeText(extractedJira); setCopiedJira(true); setTimeout(() => setCopiedJira(false), 1800); }, className: "px-2.5 py-1 rounded bg-cyan-500/20 text-cyan-300 text-xs" }, copiedJira ? 'Jira დაკოპირდა!' : 'Copy Jira')),
+                            React.createElement("button", { onClick: () => { navigator.clipboard.writeText(response); setCopiedFull(true); setTimeout(() => setCopiedFull(false), 1800); }, className: "px-2.5 py-1 rounded bg-slate-800 text-slate-200 text-xs" }, copiedFull ? 'დაკოპირდა!' : 'Copy All'))),
+                    React.createElement("div", { className: "p-5" },
+                        React.createElement(MarkdownView, { content: response }))))))))));
+}
+class StartupBoundary extends React.Component {
+    constructor(props) { super(props); this.state = { error: null }; }
+    static getDerivedStateFromError(error) { return { error }; }
+    render() { return this.state.error ? React.createElement("pre", { style: { padding: 24, color: '#fca5a5' } },
+        "Application error: ",
+        String(this.state.error.message)) : this.props.children; }
+}
+createRoot(document.getElementById('root')).render(React.createElement(StartupBoundary, null,
+    React.createElement(App, null)));
+</script>
+</body>
+</html>
