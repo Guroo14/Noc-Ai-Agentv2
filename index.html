@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI NOC Engineer Ultimate V6.5.1 — Grafana + PagerDuty + Aviator</title>
+  <title>AI NOC Engineer Ultimate V6.6 — Grafana + PagerDuty + Aviator</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script type="importmap">
   {
@@ -464,7 +464,7 @@ function v63RdsReport(query,selected,raw='',diagnostic='',aiSelected=selected){
 function v64Platform(s){s=String(s||'');const p=[];if(/aviator|ავიატორ/iu.test(s))p.push('aviator');if(/setanta[\s_-]*sports|სეტანტა\s*სპორტ/iu.test(s))p.push('setanta_sports');if(/setanta[\s_-]*bet|სეტანტა\s*ბეთ/iu.test(s))p.push('setantabet');return p.length===1?p[0]:p.length>1?'mixed':'unknown';}
 function v64RowPlatform(r){const id=String(r.id||'').toUpperCase();if(/^RB-AVIATOR(?:-|$)/.test(id))return 'aviator';if(/^RB-SETANTASPORTS(?:-|$)/.test(id))return 'setanta_sports';if(/^RB-SETANTABET(?:-|$)|^RB-SETANTA-(?:RDS|PAYMENTS)(?:-|$)/.test(id))return 'setantabet';const title=v64Platform(r.title);return title!=='unknown'?title:v64Platform(r.platform);}
 function v64Scope(rows,p){return p==='all'?rows:rows.filter(r=>v64RowPlatform(r)===p).map(r=>({...r,platform:p}));}
-// V6.5.1: user routing is separate from document metadata classification.
+// V6.6: user routing is separate from document metadata classification.
 function v641Route(q){
  const t=v63CleanQuestion(q).normalize('NFKC');
  // A platform-specific exclusion is not a global retrieval prohibition.
@@ -490,8 +490,18 @@ function v642Retrieve(rows,query,platform,allowed,activity){
  const hits=v64Scope(engine==='aviator_activity'?v64ActivityRows(plan?.pool||[]):v63MetricRows(plan,query),platform);
  return {plan,hits,engine,scoped:scoped.length,total:rows.length};
 }
-// V6.5.1: explicit live intent is dispatched before AI generation or generic RAG routing.
-function v65LiveIntent(q,route){
+// V6.6: explicit live intent is dispatched before AI generation or generic RAG routing.
+function v65LiveIntent(q,route,attached=null){
+ const clean66=v63CleanQuestion(q).replace(/(?:და\s+)?არა\s+სიმულაცია\p{L}*/giu,'').replace(/(?:not|rather than)\s+(?:a\s+)?simulation/gi,'');
+ const short66=/^\s*(?:ინციდენტი\s+|incident\s+)?#?\s*\d{3,12}\s*[.!]?\s*$/iu.test(clean66);
+ const slug66=/^\s*[A-Za-z][A-Za-z0-9]+(?:[-_][A-Za-z0-9]+){2,}\s*$/.test(clean66);
+ const inv66=short66||slug66||/გამოიძი|გამოძიებ|გააანალიზ|ანალიზ|investigat|analy[sz]e/i.test(clean66);
+ const number66=Number((short66?clean66.match(/\d{3,12}/)?.[0]:null)||clean66.match(/(?:#\s*|(?:incident(?:\s+number)?|ინციდენტ\p{L}*)\s*[:#]?\s*)(\d{3,12})\b/iu)?.[1]||0)||null;
+ const id66=clean66.match(/(?:incident\s+id\s*[:=]\s*|pagerduty\.com\/incidents\/)([A-Za-z0-9_-]{1,100})/i)?.[1]||null;
+ const problem66=(slug66?clean66.trim():null)||clean66.match(/(?:problem|alert|პრობლემა|ალერტი)\s*[:=]\s*([^\n]{3,180})/iu)?.[1]?.trim()||clean66.match(/(?:გამოიძიე|investigate)\s+([A-Za-z][A-Za-z0-9 _-]{3,100})$/i)?.[1]?.trim()||null;
+ const deny66=/(?:არ\s+გამოიყენო|არ\s+გამოიყენოთ|do not use|without)\s+PagerDuty/i.test(clean66);
+ if(inv66&&!deny66&&!route.direct&&!v63KBOnly(clean66)&&!/სატესტო|სიმულაცი|simulation|test scenario|test incident/i.test(clean66)&&(number66||id66||problem66||attached?.id))return {mode:'investigate',limit:1,incidentNumber:number66,incidentId:id66||(!number66&&!problem66?attached?.id:null),problem:problem66,noGrafana:/(?:არ\s+გამოიყენო|არ\s+გამოიყენოთ|do not use|without)\s+Grafana/i.test(clean66)};
+
  const t=v63CleanQuestion(q);
  if(route.direct||v63KBOnly(t))return null;
  // A negative simulation qualifier is not a simulation request.
@@ -549,6 +559,19 @@ function v65LiveReport(d,rows=[]){
    for(const x of e.series||[]){if(!Number.isFinite(x.max)||!Number.isFinite(x.latest)||!Number.isFinite(x.min)||!Number.isFinite(x.mean)||!Number.isFinite(x.samples)||x.samples<=0)continue;lines.push(`  - ${safeFact(x.field)}: მინიმუმი ${x.min}; საშუალო ${x.mean}; პიკი ${x.max} (${evidenceTime(x.peakAt)}); ბოლო მნიშვნელობა ${x.latest} (${evidenceTime(x.latestAt)}); ნიმუშები ${x.samples}.`);if(Number.isFinite(x.first)&&Number.isFinite(x.firstAt)&&Number.isFinite(x.latestAt))lines.push(`    პირველი მნიშვნელობა ${x.first} (${evidenceTime(x.firstAt)}); ბოლო − პირველი = ${Number((x.latest-x.first).toPrecision(10))}.`);}
    if(e.truncated||e.missing)lines.push('  მონაცემები არასრულია ან ნაწილი გამოტოვებულია.');
   }
+  if(inv?.window)lines.push('### ისტორიული ინტერვალი',evidenceTime(inv.window.from)+' — '+evidenceTime(inv.window.to)+' (თბილისი); ინციდენტის დაწყება '+evidenceTime(inv.window.start)+', დახურვა '+evidenceTime(inv.window.resolved)+'.');
+  if(inv?.steps?.length)lines.push('### გამოძიების ეტაპები',...inv.steps.map(safeFact));
+  if(inv?.candidates?.length)lines.push('### შესაძლო სამიზნეები — კავშირი ჯერ დაუდასტურებელია',...inv.candidates.map(c=>`- ${safeFact(c.dashboard)} / ${safeFact(c.panel)} · UID ${safeFact(c.uid)} · Panel ${safeFact(c.panelId)} · Query ${c.refs.map(safeFact).join(', ')}. საჭიროების შემთხვევაში გადაამოწმეთ და დაამტკიცეთ Extension-ში.`));
+  for(const e of inv?.results||[]){if(e.incidentId!==i.id||!['exact_alert_panel_link','candidate_not_verified'].includes(e.association))continue;if(e.logMeta)lines.push('### ლოგების ავტორიზებული Query — '+safeFact(e.meta?.panel),'დაბრუნებული მწკრივები: '+Number(e.logMeta.returnedRows)+'; დროით მონიშნული: '+Number(e.logMeta.timestampedRows)+'. ეს არის შეზღუდული შედეგის მოცულობა და არა შეცდომების სრული რაოდენობა. ლოგების ტექსტი არ გადაცემულა.');lines.push('### '+(e.association==='candidate_not_verified'?'კანდიდატი — ინციდენტთან კავშირი დაუდასტურებელია':'დაკავშირებული პანელის დროითი შედარება')+' · '+safeFact(e.meta?.panel));for(const x of e.series||[]){lines.push(`${safeFact(x.field)}: მინ. ${x.min}; მაქს. ${x.max}; საშუალო ${x.mean}; ბოლო ${x.latest}; პიკი ${evidenceTime(x.peakAt)}; ნიმუშები ${x.samples}.`);for(const [key,label] of [['before','ინციდენტამდე'],['during','ინციდენტისას'],['after','დახურვის შემდეგ']]){const z=x.phases?.[key];if(z)lines.push(`${label}: ნიმუშები ${z.samples}; საშუალო ${z.mean}; მაქს. ${z.max}; ბოლო ${z.last}.`);else lines.push(label+': დროითი ნიმუშები არ არის.');}if(x.downsampled&&!x.phaseSamplesComplete)lines.push('ფაზების სტატისტიკა შემცირებული ნიმუშებითაა გამოთვლილი.');if(x.phases?.before&&x.phases?.during&&x.phases?.after){const b=x.phases.before.mean,du=x.phases.during.mean,a=x.phases.after.mean;if([b,du,a].every(Number.isFinite))lines.push('დაკვირვებული საშუალო: ინციდენტამდე '+b+' → ინციდენტისას '+du+' → დახურვის შემდეგ '+a+'. ეს ცვლილება თავისთავად ტექნიკურ აღდგენას არ ადასტურებს.');}}}
+  lines.push('### მიზეზისა და აღდგენის შეფასება','შესაძლო მიზეზის დასადგენად საჭიროა ალერტის მეტრიკის, შესაბამისი დამოკიდებულებებისა და ლოგების კორელაცია. მხოლოდ კანდიდატი პანელის დინამიკა მიზეზს ან აღდგენას არ ადასტურებს.');
+  const topic=String(i.title||'').toLowerCase();const checks=[];
+  if(/error|fail|exception|5xx|spike/.test(topic))checks.push('ჰიპოთეზა: სერვისის ან დამოკიდებულების შეცდომების ზრდა. შეადარეთ წარუმატებელი და წარმატებული მოთხოვნების დინამიკა და შესაბამისი შეცდომის ლოგები.');
+  if(/latency|timeout|slow|p95|p99/.test(topic))checks.push('ჰიპოთეზა: მოთხოვნების დამუშავების ან დამოკიდებული სერვისის დაყოვნება. შეადარეთ დროითი სერიები და მოთხოვნების მოცულობა.');
+  if(/lag|kafka|queue|backlog/.test(topic))checks.push('ჰიპოთეზა: დაგროვილი სამუშაო ან დამუშავების ტემპის შემცირება. გადაამოწმეთ შესაბამისი ჯგუფის, რიგისა და შემომავალი ნაკადის დინამიკა.');
+  if(/cpu|memory|storage|connection|disk|iops/.test(topic))checks.push('ჰიპოთეზა: დატვირთვა ან რესურსის შეზღუდვა. გადაამოწმეთ იმავე ინსტანსის რესურსები და აპლიკაციის პასუხის დრო.');
+  if(/down|unavailable|vpn|disconnect|no.data/.test(topic))checks.push('ჰიპოთეზა: ხელმისაწვდომობის ან ტელემეტრიის შეფერხება. გადაამოწმეთ შესაბამისი სერვისის სტატუსი, მონაცემების სისრულე და დამოკიდებულებები.');
+  if(checks.length)lines.push('ჰიპოთეზები ალერტის დასახელების მიხედვით — დაუდასტურებელი',...checks);
+  if(!inv?.results?.some(e=>e.logMeta))lines.push('ლოგების ტექსტობრივი ანალიზი ამ გამოძიებით არ დადასტურებულა; საჭიროა შესაბამისი ავტორიზებული ლოგების Query.');
   if(!valid.length)lines.push('ზუსტად დაკავშირებული დამტკიცებული მეტრიკები ვერ მივიღეთ. საჭიროა შესაბამისი პანელისა და Query-ის დამტკიცება Extension-ში.');
   for(const e of inv?.errors||[])lines.push('შეზღუდვა: '+safeFact(e));
   const report=localIncidentReport({incident:i,evidence:valid.find(x=>x.status==='connected')||null},rows);if(report)lines.push(report);
@@ -559,6 +582,7 @@ function v65LiveReport(d,rows=[]){
   for(const i of d.incidents||[])lines.push(`#${safeFact(i.number)} — ${safeFact(i.title)}; სერვისი ${safeFact(i.service)}; სტატუსი ${safeFact(i.status)}; დაწყება ${evidenceTime(i.createdAt)}. მომდევნო ცვლამ გადაამოწმოს შესაბამისი პანელები, მომხმარებელზე გავლენა და ტექნიკური აღდგენა.`);
   if(d.mode==='handover')lines.push('შეჯამება მოიცავს ბოლო 12 საათში შექმნილ დაბრუნებულ ინციდენტებს; უფრო ადრე დაწყებული აქტიური ინციდენტები, პროვაიდერთან კომუნიკაცია და Jira ცვლილებები ამ მოთხოვნით არ მოპოვებულა.');
  }
+ if(d.mode==='investigate'&&!rows.length)lines.push('### ცოდნის ბაზა','კონკრეტული ალერტის შესაბამისი ნებადართული ფრაგმენტი ვერ დადასტურდა ან ძიება არ იყო დაშვებული.');
  if(rows.length)lines.push('### ცოდნის ბაზა — ადგილობრივი ამონარიდები (პროცედურა და არა ინციდენტის ფაქტი)',...rows.map(r=>sanitizeInput(r.text).sanitized));
  if(d.errors?.length)lines.push('### მიღების შეზღუდვები',...d.errors.map(x=>'- '+safeFact(x)));
  const audit=Array.isArray(d.audit)?d.audit:[];
@@ -569,7 +593,7 @@ function v65LiveReport(d,rows=[]){
  return lines.join('\n\n');
 }
 
-function v641Trace(route,steps){return '### Execution Trace — V6.5.1 (ადგილობრივი შესრულება)\n'+['route='+route.platform+'; '+route.reason,...steps].map(x=>'- '+x).join('\n');}
+function v641Trace(route,steps){return '### Execution Trace — V6.6 (ადგილობრივი შესრულება)\n'+['route='+route.platform+'; '+route.reason,...steps].map(x=>'- '+x).join('\n');}
 function v641Direct(q,route){const a=v64Activity(q);if(!route.direct||!a||a.current===null||a.baseline===null)return null;const result=a.change===null?'გამოთვლა შეუძლებელია: საბაზისო მნიშვნელობა დადებითი უნდა იყოს.':`აქტივობის ${a.change>=0?'შემცირება':'ზრდა'}: **${Math.abs(a.change).toFixed(2)}%**.`;return `### პროგრამული გამოთვლა\n- ბოლო 24 საათი: ${a.current}\n- საშუალო დღიური აქტივობა: ${a.baseline}\n- ფორმულა: (${a.baseline} − ${a.current}) / ${a.baseline} × 100\n\n${result}\n\n`+v641Trace(route,['v64Activity: parsed supplied values','v64Change: JavaScript calculation executed','RAG: skipped','Grafana / PagerDuty: skipped','Groq API: skipped']);}
 function v64Intent(q){const s=v63CleanQuestion(q),simulation=/სატესტო|სიმულაცი|simulation|test scenario|test incident/i.test(s);const p=v641Route(s).platform;return {platform:p,simulation,kind:v63RdsRequest(s)?'rds':p==='aviator'&&/აქტივობ|activity|traffic/i.test(s)?'activity':/handover|გადაბარება/i.test(s)?'handover':'general'};}
 function v64Change(current,baseline){if(!Number.isFinite(current)||!Number.isFinite(baseline)||current<0||baseline<=0)return null;return (baseline-current)/baseline*100;}
@@ -717,7 +741,7 @@ async function callGroqStandalone(payload, apiKeyStr, testOnly=false) {
     const id=localStorage.getItem('noc_bridge_extension_id_ultimate') || '';
     if(location.origin !== 'https://guroo14.github.io' || !['/Noc-Ai-Agentv2/','/Noc-Ai-Agentv2/index.html'].includes(location.pathname)) throw new Error('Open the approved HTTPS page: https://guroo14.github.io/Noc-Ai-Agentv2/');
     if(!/^[a-p]{32}$/.test(id.trim())) throw new Error('Invalid Extension ID: enter the 32-character ID from chrome://extensions.');
-    if(!globalThis.chrome?.runtime?.sendMessage) throw new Error('Bridge messaging unavailable: enable/reload Ultimate Bridge 6.5.1 and hard-refresh this page.');
+    if(!globalThis.chrome?.runtime?.sendMessage) throw new Error('Bridge messaging unavailable: enable/reload Ultimate Bridge 6.6.0 and hard-refresh this page.');
     const originalBody=makeGroqPayload(payload);
     async function send(retry,recovery=false,legacyJSON=false){
     const activeBody=legacyJSON?{...originalBody,response_format:{type:'json_object'}}:originalBody;
@@ -730,7 +754,7 @@ async function callGroqStandalone(payload, apiKeyStr, testOnly=false) {
             clearTimeout(timer);
             const e=chrome.runtime.lastError;
             if(e) reject(new Error('Groq bridge: '+e.message));
-            else if(!r?.ok) reject(new Error((r?.error || 'Update Bridge to 6.5.1.')+' | '+groqDiagnostics));
+            else if(!r?.ok) reject(new Error((r?.error || 'Update Bridge to 6.6.0.')+' | '+groqDiagnostics));
             else if(r.data?.truncated===true){groqUsage.requests++;groqUsage.tokens+=Number(r.data.usage?.total_tokens)||0;groqUsage.lastModel=r.data.model||body.model;reject(Error('Groq output truncated; completion budget reached. | '+groqDiagnostics));}
             else if(typeof r.data?.text !== 'string' || !r.data.text.trim()) reject(new Error('Groq returned no text.'));
             else { groqUsage.requests++; groqUsage.tokens+=Number(r.data.usage?.total_tokens)||0; groqUsage.lastModel=r.data.model||body.model; groqDiagnostics+='; finish: '+(/^(stop|length|content_filter|tool_calls)$/.test(r.data.finish_reason||'')?r.data.finish_reason:'unknown')+'; actual tokens: '+(Number(r.data.usage?.total_tokens)||0); resolve(r.data.text.trim()); }
@@ -1097,7 +1121,7 @@ function readDashboardImage(file) {
 
 function AviatorWorkspace({bridgeId}) {
  const [message,setMessage]=useState('');
- const open=()=>{if(!/^[a-p]{32}$/.test(bridgeId.trim())||!globalThis.chrome?.runtime?.sendMessage){setMessage('Enter V6.5.1 Extension ID below and open approved HTTPS deployment.');return;}chrome.runtime.sendMessage(bridgeId.trim(),{type:'NOC_AVIATOR_OPEN'},r=>{setMessage(chrome.runtime.lastError?.message||(!r?.ok?r?.error:'Aviator local workspace opened. Paste Slack alert there.'));});};
+ const open=()=>{if(!/^[a-p]{32}$/.test(bridgeId.trim())||!globalThis.chrome?.runtime?.sendMessage){setMessage('Enter V6.6 Extension ID below and open approved HTTPS deployment.');return;}chrome.runtime.sendMessage(bridgeId.trim(),{type:'NOC_AVIATOR_OPEN'},r=>{setMessage(chrome.runtime.lastError?.message||(!r?.ok?r?.error:'Aviator local workspace opened. Paste Slack alert there.'));});};
  return React.createElement('section',{className:'rounded-xl border border-cyan-800 bg-slate-900 p-4 space-y-2'},React.createElement('h3',{className:'font-bold text-cyan-300'},'AVIATOR · Casino Activity V3'),React.createElement('p',{className:'text-sm text-slate-300'},'Slack alert → Casino search → Activity comparison → Provider decision → Watchlist. Local read-only workspace; no Slack token.'),React.createElement('button',{className:'rounded bg-cyan-800 px-3 py-2 text-white',onClick:open},'Open Aviator workspace'),React.createElement('p',{className:'text-xs text-slate-400'},message));
 }
 function UltimateMonitor({bridgeId,setBridgeId,bridgeMessage,bridgeConsent,setBridgeConsent,onAttach,attached,onClear,isLoading}) {
@@ -1392,10 +1416,10 @@ function App() {
         const photoToSend = overridePrompt === null ? attachedPhoto : null;
         if (isLoading || (!rawInput.trim() && !photoToSend))
             return;
-        const route641=v641Route(sanitizeInput(rawInput).sanitized);
+        let route641=v641Route(sanitizeInput(rawInput).sanitized);
         let retrieval642='not executed', selected642=0, apiAttempts642=0, apiReceived642=0, bridgeAttempts642=0, bridgeReceived642=0, engine642='routing', calculation642='not executed', pd642='not requested', liveAudit642='not requested';
         const trace642=()=>v641Trace(route641,[`engine=${engine642}; RAG bypass=${engine642.startsWith('live_')?v65NoRag(rawInput):route641.bypass}; direct=${route641.direct}`,`RAG: ${retrieval642}; selected=${selected642}`,`calculation: ${calculation642}`,`PagerDuty: ${pd642}`,`Live transport: ${liveAudit642}`,`Grafana bridge: attempts=${bridgeAttempts642}; received=${bridgeReceived642}`,`Groq API: attempts=${apiAttempts642}; received=${apiReceived642}`]);
-        const emit642=text=>setResponse(text?String(text).split(/\n\n### Execution Trace — V6\.5/)[0]+'\n\n'+trace642():'');
+        const emit642=text=>setResponse(text?String(text).split(/\n\n### Execution Trace — V6\.(?:5|6)/)[0]+'\n\n'+trace642():'');
         const sources642=rows=>{selected642=rows.length;setRagLast(rows);};
         const error642=msg=>{setErrorMsg(msg);if(msg)emit642('მოთხოვნა ვერ დასრულდა. იხილეთ შეცდომა და შესრულების დიაგნოსტიკა.');};
         const api642=async(...args)=>{apiAttempts642++;const result=await callGroqStandalone(...args);apiReceived642++;return result;};
@@ -1403,20 +1427,21 @@ function App() {
         try {
         sources642([]);
         const direct641=v641Direct(sanitizeInput(rawInput).sanitized,route641);
-        if(direct641){engine642='direct_calculation';calculation642='v64Activity / v64Change executed';retrieval642='skipped (direct calculation)';setWorkspaceView('console');error642('');sources642([]);setRagReason('V6.5.1 direct calculation; RAG and API skipped');emit642(direct641);return;}
-        if(route641.direct){engine642='direct_calculation';retrieval642='skipped (direct calculation)';setWorkspaceView('console');error642('');sources642([]);setRagReason('V6.5.1 direct calculation; unsupported or incomplete values');emit642('ადგილობრივი გამოთვლისთვის საჭირო მნიშვნელობები ვერ ამოიცნო ან ფორმატი მხარდაჭერილი არ არის.\n\n'+v641Trace(route641,['RAG: skipped','Groq API: skipped','Grafana / PagerDuty: skipped']));return;}
-        const live65=v65LiveIntent(sanitizeInput(rawInput).sanitized,route641);
-        if(live65 && !photoToSend && !ultimateAttached){
+        if(direct641){engine642='direct_calculation';calculation642='v64Activity / v64Change executed';retrieval642='skipped (direct calculation)';setWorkspaceView('console');error642('');sources642([]);setRagReason('V6.6 direct calculation; RAG and API skipped');emit642(direct641);return;}
+        if(route641.direct){engine642='direct_calculation';retrieval642='skipped (direct calculation)';setWorkspaceView('console');error642('');sources642([]);setRagReason('V6.6 direct calculation; unsupported or incomplete values');emit642('ადგილობრივი გამოთვლისთვის საჭირო მნიშვნელობები ვერ ამოიცნო ან ფორმატი მხარდაჭერილი არ არის.\n\n'+v641Trace(route641,['RAG: skipped','Groq API: skipped','Grafana / PagerDuty: skipped']));return;}
+        const live65=v65LiveIntent(sanitizeInput(rawInput).sanitized,route641,ultimateAttached?.incident);
+        if(live65?.mode==='investigate'&&route641.platform==='unknown'&&ultimateAttached?.incident&&live65.incidentId===ultimateAttached.incident.id&&!live65.incidentNumber&&!live65.problem){route641={...route641,platform:incidentPlatform(ultimateAttached.incident)||'unknown',reason:'attached incident context (pending verification)'};}
+        if(live65 && !photoToSend){
           engine642='live_'+live65.mode;setWorkspaceView('console');setIsLoading(true);error642('');emit642('');sources642([]);retrieval642='skipped (live list or pending incident binding)';
-          if(!['setantabet','aviator','setanta_sports'].includes(route641.platform)){emit642('რეალური მონაცემებისთვის მიუთითეთ ერთი კონკრეტული პლატფორმა. ქსელური მოთხოვნა არ შესრულებულა.');setIsLoading(false);return;}
+          if(!['setantabet','aviator','setanta_sports'].includes(route641.platform)&&!(route641.platform==='unknown'&&live65.mode==='investigate'&&(live65.incidentId||live65.incidentNumber||live65.problem))){emit642('რეალური მონაცემებისთვის მიუთითეთ ერთი კონკრეტული პლატფორმა. ქსელური მოთხოვნა არ შესრულებულა.');setIsLoading(false);return;}
           if(!bridgeConsent){emit642('რეალური მონაცემების წაკითხვამდე ჩართეთ კომპანიის მიერ დამტკიცებული Bridge sharing პარამეტრი. ქსელური მოთხოვნა არ შესრულებულა.');setIsLoading(false);return;}
           try{
-           liveAudit642='bridge message attempted';const r=await bridgeMessage({type:'NOC_LIVE_V65',platform:route641.platform,mode:live65.mode,limit:live65.limit,dashboardUid:live65.dashboardUid,dashboardTitle:live65.dashboardTitle,metrics:live65.metrics,minutes:live65.minutes,instance:live65.instance});
-           const d=r.data;if(d?.schema!=='noc-live-v65'||d.platform!==route641.platform||d.mode!==live65.mode||!Array.isArray(d.audit)||!Array.isArray(d.incidents))throw Error('Invalid live bridge response');
-           liveAudit642='bridge response received';const pa=d.audit.filter(x=>x.service==='PagerDuty'),ga=d.audit.filter(x=>x.service==='Grafana');pd642=`attempts=${pa.length}; HTTP responses=${pa.filter(x=>Number.isInteger(x.http)).length}`;bridgeAttempts642=ga.length;bridgeReceived642=ga.filter(x=>Number.isInteger(x.http)).length;
+           liveAudit642='bridge message attempted';const r=await bridgeMessage({type:'NOC_LIVE_V65',platform:route641.platform,mode:live65.mode,limit:live65.limit,dashboardUid:live65.dashboardUid,dashboardTitle:live65.dashboardTitle,metrics:live65.metrics,minutes:live65.minutes,instance:live65.instance,incidentId:live65.incidentId,incidentNumber:live65.incidentNumber,problem:live65.problem,noGrafana:live65.noGrafana});
+           const d=r.data;if(d?.schema!=='noc-live-v65'||(route641.platform!=='unknown'&&d.platform!==route641.platform)||d.mode!==live65.mode||!Array.isArray(d.audit)||!Array.isArray(d.incidents))throw Error('Invalid live bridge response');
+           if(route641.platform==='unknown'&&['setantabet','aviator','setanta_sports'].includes(d.platform)&&d.incidents.length)route641={...route641,platform:d.platform,reason:'verified PagerDuty incident service'};liveAudit642='bridge response received';const pa=d.audit.filter(x=>x.service==='PagerDuty'),ga=d.audit.filter(x=>x.service==='Grafana');pd642=`attempts=${pa.length}; HTTP responses=${pa.filter(x=>Number.isInteger(x.http)).length}`;bridgeAttempts642=ga.length;bridgeReceived642=ga.filter(x=>Number.isInteger(x.http)).length;
            let selected=[];
            if(live65.mode==='investigate'&&d.incidents.length&&approvedContext&&!v65NoRag(rawInput)){
-            const i=d.incidents[0],query=String(i.title||'')+' '+String(i.service||'');const rr=v642Retrieve(ragRows,query,route641.platform,true,null);selected=ragSelect(rr.hits,5500);retrieval642=`scope=${route641.platform}; indexed=${rr.total}; platform eligible=${rr.scoped}; candidates=${rr.hits.length}; passes=${rr.plan?.passes||0}; local only`;sources642(selected);
+            const i=d.incidents[0],query=String(i.title||'');const rr=v642Retrieve(ragRows,query,route641.platform,true,null);const meaningful=[...new Set(query.toLowerCase().match(/[a-z0-9]{3,}/g)||[])].filter(w=>!['firing','alert','technical','error','spike','incident','above','below','provider','seconds','minutes','setanta','bet'].includes(w));const relevant=rr.hits.filter(r=>meaningful.some(w=>new RegExp('(?:^|[^a-z0-9])'+w+'(?:$|[^a-z0-9])','i').test(String(r.title)+' '+String(r.text))));selected=ragSelect(relevant,5500);retrieval642=`scope=${route641.platform}; indexed=${rr.total}; platform eligible=${rr.scoped}; candidates=${rr.hits.length}; title matched=${relevant.length}; passes=${rr.plan?.passes||0}; local only`;sources642(selected);
            }else retrieval642='skipped (list/catalog/handover, no incident, explicit bypass, or local context not approved)';
            setRagReason(retrieval642);emit642(v65LiveReport(d,selected));
           }catch(e){liveAudit642='bridge response unavailable; HTTP attempts unknown';pd642='unknown (no verified extension response)';bridgeAttempts642='unknown';bridgeReceived642='unknown';emit642('Extension-ის პასუხი ვერ მივიღეთ. HTTP სტატუსი და რეალური მოთხოვნების რაოდენობა უცნობია. '+safeFact(e.message));}
@@ -1463,7 +1488,7 @@ function App() {
         engine642=retrieval.engine;
         retrieval642=ragAllowed?`scope=${searchPlatform}; indexed=${retrieval.total}; platform eligible=${retrieval.scoped}; excluded=${retrieval.total-retrieval.scoped}; parent scanned=${v6.pool.length}; candidates=${ragHits.length}; passes=${v6.passes}`:`skipped (bypass=${noExternal641}; approved context=${approvedContext}; Groq approval=${groqApproved}; technical=${technicalQuery}; scope=${searchPlatform})`;
 
-        if(p64==='mixed'&&!lockedPlatform){sources642([]);setRagReason('V6.5.1 mixed platform; no combined retrieval');emit642('მოთხოვნაში რამდენიმე პლატფორმაა. უსაფრთხო იზოლაციისთვის ცალ-ცალკე გააანალიზეთ ინციდენტები ან გამოიყენეთ არსებული Handover სამუშაო სივრცე.\n\n'+v641Trace(route641,['RAG: skipped (mixed scope)','Groq API: skipped']));setIsLoading(false);return;}
+        if(p64==='mixed'&&!lockedPlatform){sources642([]);setRagReason('V6.6 mixed platform; no combined retrieval');emit642('მოთხოვნაში რამდენიმე პლატფორმაა. უსაფრთხო იზოლაციისთვის ცალ-ცალკე გააანალიზეთ ინციდენტები ან გამოიყენეთ არსებული Handover სამუშაო სივრცე.\n\n'+v641Trace(route641,['RAG: skipped (mixed scope)','Groq API: skipped']));setIsLoading(false);return;}
         if(v6?.broad && v6.pool.length && !ultimateAttached && !photoToSend){
             const report=v6LocalDocumentReport(v6);sources642(report.sources);setRagReason(`Local parent scan: ${v6.pool.length} chunks; ${v6.passes} queries; ${report.sources.length} cited excerpts`);
             emit642(report.text);
@@ -1618,7 +1643,7 @@ function App() {
                     React.createElement("div", null,
                         React.createElement("h1", { className: "text-sm sm:text-base font-bold text-white" },
                             "AI NOC Engineer ",
-                            React.createElement("span", { className: "text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 ml-1" }, "ULTIMATE · 6.5.1 Grafana Deep Retrieval")),
+                            React.createElement("span", { className: "text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 ml-1" }, "ULTIMATE · 6.6 Autonomous Deep Retrieval")),
                         React.createElement("p", { className: "text-[11px] text-slate-400 hidden sm:block" }, "SetantaBet Grafana + PagerDuty \u2022 Photo Input \u2022 Smart Chat")),
                     React.createElement("div", { className: "hidden md:flex items-center bg-slate-950 border border-slate-800 rounded-lg p-0.5 ml-3 text-xs" },
                         React.createElement("button", { onClick: () => setWorkspaceView('console'), className: `px-3 py-1.5 rounded-md font-semibold flex items-center gap-1.5 ${workspaceView === 'console' ? 'bg-cyan-500/20 text-cyan-300' : 'text-slate-400'}` },
