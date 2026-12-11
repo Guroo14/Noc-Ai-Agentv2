@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI NOC Engineer Ultimate V7.0 — Senior NOC Intelligence</title>
+  <title>NOC GPT V8.0 — Professional NOC AI Workspace</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script type="importmap">
   {
@@ -20,6 +20,26 @@
     ::-webkit-scrollbar-track { background: #0f172a; }
     ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
     ::-webkit-scrollbar-thumb:hover { background: #475569; }
+/* V8.0 workspace: native CSS keeps the chat layout readable even before Tailwind loads. */
+:root{--v80-bg:#14171e;--v80-side:#101219;--v80-surface:#20242e;--v80-line:#343b48;--v80-text:#e9edf5;--v80-muted:#a2adbd;--v80-accent:#65d6c2;--v80-user:#293343;color-scheme:dark}
+html[data-noc-theme=light]{--v80-bg:#f7f8fb;--v80-side:#eef1f5;--v80-surface:#fff;--v80-line:#d5dce6;--v80-text:#172335;--v80-muted:#4b5c71;--v80-accent:#087b70;--v80-user:#e2ebf4;color-scheme:light}
+body,#root{background:var(--v80-bg);color:var(--v80-text)}
+.v80-shell{background:var(--v80-bg)!important;color:var(--v80-text);min-height:100vh}
+.v80-shell header{background:var(--v80-side)!important;border-color:var(--v80-line)!important}
+.v80-layout{min-height:calc(100vh - 72px);align-items:flex-start}
+.v80-aside{background:var(--v80-side)!important;border-color:var(--v80-line)!important;max-height:calc(100vh - 76px);overflow:auto}
+@media(min-width:1024px){.v80-aside{position:sticky!important;top:76px;width:270px!important}}
+.v80-main{max-width:1050px!important;min-width:0;overflow:visible!important;padding:24px clamp(14px,3vw,42px)!important}
+.v80-sidebar{display:flex;flex-direction:column;gap:10px;padding:6px 3px 16px;border-bottom:1px solid var(--v80-line);font-size:13px;color:var(--v80-text)}
+.v80-brand{font-weight:750;font-size:20px;letter-spacing:-.5px;padding:6px 0}.v80-brand small{font-size:11px;color:var(--v80-muted);font-weight:500;letter-spacing:0}
+.v80-new,.v80-search,.v80-small,.v80-suggestions button{border:1px solid var(--v80-line);border-radius:10px;padding:10px 12px;text-align:left;color:var(--v80-text);background:var(--v80-surface)}.v80-new{font-weight:700;background:var(--v80-accent);color:#10251f;border:0}.v80-search{width:100%;background:transparent}.v80-search::placeholder{color:var(--v80-muted)}
+.v80-kicker{font-size:11px;letter-spacing:.08em;color:var(--v80-muted);font-weight:700}.v80-history{display:flex;flex-direction:column;gap:4px;max-height:38vh;overflow:auto}.v80-chatrow{display:flex;align-items:center;gap:2px;border-radius:8px;padding:3px}.v80-chatrow.selected,.v80-chatrow:hover{background:var(--v80-surface)}.v80-chatrow button{font-size:12px;padding:6px;color:var(--v80-text);border-radius:6px}.v80-chatrow button:first-child{flex:1;text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.v80-chatrow button:hover,.v80-actions button:hover{background:var(--v80-line)}.v80-check{display:flex;gap:8px;align-items:center;color:var(--v80-muted);font-size:11px}.v80-small{padding:7px 9px;font-size:12px}.v80-notice{font-size:11px;color:var(--v80-muted);overflow-wrap:anywhere}
+.v80-tools{border:1px solid var(--v80-line);border-radius:12px;padding:10px;color:var(--v80-text)}.v80-tools summary{cursor:pointer;color:var(--v80-muted);font-weight:650;font-size:13px}.v80-tools[open]>summary{margin-bottom:14px}.v80-tools-inner{display:flex;flex-direction:column;gap:14px}
+.v80-chatflow{display:flex;flex-direction:column;gap:18px}.v80-transcript{display:flex;flex-direction:column;gap:28px;min-height:180px}.v80-welcome{padding:44px 0 20px;text-align:center;color:var(--v80-text)}.v80-welcome h2{font-size:clamp(25px,4vw,38px);font-weight:700;margin:12px 0}.v80-welcome p{color:var(--v80-muted);font-size:13px}.v80-suggestions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:24px}.v80-suggestions button{font-size:12px}.v80-turn{display:flex;flex-direction:column;gap:14px;color:var(--v80-text);overflow-wrap:anywhere}.v80-user{align-self:flex-end;background:var(--v80-user);padding:12px 16px;border-radius:17px;max-width:85%;white-space:pre-wrap;font-size:14px}.v80-user small{display:block;color:var(--v80-muted);font-size:11px}.v80-answer{min-width:0;padding:0 4px;line-height:1.65}.v80-answer>.v80-kicker{color:var(--v80-accent);margin-bottom:10px}.v80-actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.v80-actions button{border:1px solid var(--v80-line);border-radius:7px;padding:5px 8px;color:var(--v80-muted);font-size:11px}.v80-actions button[aria-pressed=true]{color:var(--v80-accent);border-color:var(--v80-accent)}.v80-shell button:disabled{opacity:.45;cursor:not-allowed}
+.v80-composer{order:10;background:var(--v80-surface)!important;border:1px solid var(--v80-line)!important;border-radius:18px!important;padding:14px!important}.v80-composer textarea{background:transparent!important;border-color:var(--v80-line)!important;color:var(--v80-text)!important;font-family:inherit!important;font-size:15px!important;resize:vertical}.v80-latest{background:transparent!important;border:none!important;box-shadow:none!important;order:2}.v80-latest>div:first-child{background:transparent!important;border-color:var(--v80-line)!important;padding-left:0!important}.v80-latest>div:last-child{padding:6px 4px 15px!important}.v80-latest+.v80-composer{margin-top:8px}
+html[data-noc-theme=light] .v80-shell :is(.bg-slate-950,.bg-slate-900,.bg-slate-800,.bg-slate-700){background-color:var(--v80-surface)!important}html[data-noc-theme=light] .v80-shell :is(.text-white,.text-slate-100,.text-slate-200,.text-slate-300){color:var(--v80-text)!important}html[data-noc-theme=light] .v80-shell :is(.text-slate-400,.text-slate-500){color:var(--v80-muted)!important}html[data-noc-theme=light] .v80-shell :is(.text-cyan-200,.text-cyan-300,.text-cyan-400,.text-emerald-300,.text-emerald-400){color:#076c67!important}html[data-noc-theme=light] .v80-shell :is(.text-amber-200,.text-amber-300,.text-amber-400){color:#885400!important}html[data-noc-theme=light] .v80-shell :is(.text-red-200,.text-red-300,.text-red-400){color:#a62323!important}html[data-noc-theme=light] .v80-shell :is(.border-slate-700,.border-slate-800,.border-slate-600){border-color:var(--v80-line)!important}html[data-noc-theme=light] .v80-shell .bg-gradient-to-r{color:#fff!important}html[data-noc-theme=light] .v80-shell input:not([type=checkbox]),html[data-noc-theme=light] .v80-shell select,html[data-noc-theme=light] .v80-shell textarea{color:var(--v80-text)!important;background-color:var(--v80-surface)!important}
+@media(max-width:1023px){.v80-aside{max-height:85vh;box-shadow:0 12px 45px #0006}.v80-main{padding:14px!important}.v80-user{max-width:95%}}
+
   </style>
   <script>
     window.addEventListener('error', function(ev) {
@@ -1197,7 +1217,7 @@ function UltimateMonitor({bridgeId,setBridgeId,bridgeMessage,bridgeConsent,setBr
     const attachIncident=()=>{if(!bridgeConsent)return;const e=current?{...current,series:current.series.map(({points,...v})=>v)}:null;onAttach({type:'incident_evidence',incident:selected||null,evidence:e,warning:e&&(e.association!=='exact_alert_panel_link'||e.incidentId!==selected?.id)?'Manually selected metric: verify that it belongs to the incident':null,collectionStatus:data?.poll||null});};
     return h('section',{className:'bg-slate-900 border border-cyan-800 rounded-xl p-4 space-y-3'},
         h('div',{className:'flex flex-wrap items-center justify-between gap-2'},h('div',null,h('strong',{className:'text-cyan-300'},'NOC ULTIMATE · Incident workspace'),h('p',{className:'text-xs text-slate-400'},'Grafana + PagerDuty / read-only / Jira draft only')),h('span',{className:'text-xs '+(data?.enabled?'text-emerald-300':'text-slate-400')},data?.enabled?'Session connected':'Not connected')),
-        h('div',{className:'flex gap-2 flex-wrap'},h('input',{value:bridgeId,placeholder:'Ultimate Bridge Extension ID',className:inp,onChange:e=>{setBridgeId(e.target.value);localStorage.setItem('noc_bridge_extension_id_ultimate',e.target.value);setData(null);setMatches(null);onClear();}}),h('button',{className:btn,disabled:busy,onClick:()=>action(()=>bridgeMessage({type:'NOC_ULTIMATE_OPEN'}))},'Open local extension console'),h('button',{className:btn,disabled:busy,onClick:()=>action(()=>bridgeMessage({type:'NOC_V4_OPEN'}))},'Open V5.4 Intelligence Center'),h('button',{className:btn,disabled:busy,onClick:()=>action(refresh)},'Refresh incident workspace')),
+        h('div',{className:'flex gap-2 flex-wrap'},h('input',{value:bridgeId,placeholder:'Ultimate Bridge Extension ID',className:inp,onChange:e=>{setBridgeId(e.target.value);localStorage.setItem('noc_bridge_extension_id_ultimate',e.target.value);setData(null);setMatches(null);onClear();}}),h('button',{className:btn,disabled:busy,onClick:()=>action(()=>bridgeMessage({type:'NOC_ULTIMATE_OPEN'}))},'Open local extension console'),h('button',{className:btn,disabled:busy,onClick:()=>action(()=>bridgeMessage({type:'NOC_V4_OPEN'}))},'Open extension Intelligence Center'),h('button',{className:btn,disabled:busy,onClick:()=>action(refresh)},'Refresh incident workspace')),
         h('label',{className:'flex items-center gap-2 text-xs'},h('input',{type:'checkbox',checked:monitor,onChange:e=>setMonitor(e.target.checked)}),'Refresh workspace every 30s (extension polls independently)'),
         h('label',{className:'flex items-center gap-2 text-xs'},h('input',{type:'checkbox',checked:bridgeConsent,onChange:e=>{setBridgeConsent(e.target.checked);if(!e.target.checked)onClear();}}),'Company approved sending selected monitoring evidence to Groq (this page session)'),
         h('p',{className:'text-xs text-slate-400'},'Configure tokens, scan and approve saved queries inside the extension. The web page cannot execute arbitrary queries or modify PagerDuty/Jira.'),
@@ -1216,6 +1236,16 @@ function UltimateMonitor({bridgeId,setBridgeId,bridgeMessage,bridgeConsent,setBr
             h('button',{className:btn,disabled:!bridgeConsent||(!selected&&!current)||isLoading,onClick:attachIncident},'Attach incident + evidence to AI chat')),
         attached&&h('div',{className:'flex items-center justify-between gap-2 bg-cyan-950 rounded p-2 text-xs'},h('span',null,'Monitoring evidence attached. Review prompt and Send.'),h('button',{className:btn,onClick:onClear},'Remove evidence')));
 }
+
+const V80_KEY='noc_gpt_workspace_v80';
+const V80_THEME='noc_gpt_theme_v80';
+function v80Clean(s,n=80000){return sanitizeInput(String(s||'')).sanitized.replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi,'[EMAIL omitted]').slice(0,n);}
+function v80New(){return {id:crypto.randomUUID(),title:'New chat',updated:Date.now(),turns:[],context:[]};}
+function v80Normalize(x){if(!x||typeof x.id!=='string'||!Array.isArray(x.turns))return null;return {id:x.id.slice(0,100),title:v80Clean(x.title,100)||'New chat',updated:Number(x.updated)||0,turns:x.turns.filter(t=>t&&typeof t.prompt==='string'&&typeof t.answer==='string').map(t=>({id:String(t.id||'').slice(0,100),prompt:v80Clean(t.prompt,16000),answer:v80Clean(t.answer),photo:!!t.photo,bound:!!t.bound,mode:String(t.mode||'general_chat'),feedback:['up','down'].includes(t.feedback)?t.feedback:''})),context:Array.isArray(x.context)?x.context.filter(m=>m&&['user','model'].includes(m.role)&&Array.isArray(m.parts)&&m.parts.length===1&&typeof m.parts[0].text==='string').slice(-12).map(m=>({role:m.role,parts:[{text:v80Clean(m.parts[0].text,16000)}]})):[]};}
+function v80Load(){try{const x=JSON.parse(localStorage.getItem(V80_KEY)||'null');if(x?.version!==1||!Array.isArray(x.chats))return {enabled:false,chats:[],active:''};return {enabled:true,chats:x.chats.map(v80Normalize).filter(Boolean),active:String(x.active||'')};}catch{return {enabled:false,chats:[],active:''};}}
+function v80Persist(chats,active){localStorage.setItem(V80_KEY,JSON.stringify({version:1,active,chats:chats.map(v80Normalize).filter(Boolean)}));}
+function v80Title(prompt){return v80Clean(prompt,100).replace(/\s+/g,' ').trim()||'Screenshot investigation';}
+function v80Search(chats,q){const k=q.trim().toLowerCase();return chats.filter(c=>!k||[c.title,...c.turns.flatMap(t=>[t.prompt,t.answer])].some(v=>v.toLowerCase().includes(k))).sort((a,b)=>b.updated-a.updated);}
 
 function App() {
     const [workspaceView, setWorkspaceView] = useState('console');
@@ -1330,23 +1360,46 @@ function App() {
     const [photoError, setPhotoError] = useState('');
     const [photoDragOver, setPhotoDragOver] = useState(false);
     const photoFileInputRef = useRef(null);
+    const v80PhotoGeneration=useRef(0);
     const handleAttachPhotoFile = async (file) => {
         if (!file)
             return;
+        const generation=++v80PhotoGeneration.current;
         try {
             const loaded = await readDashboardImage(file);
+            if(generation!==v80PhotoGeneration.current)return;
             setAttachedPhoto(loaded);
             setPhotoError('');
         }
         catch (err) {
-            setPhotoError(err.message);
+            if(generation===v80PhotoGeneration.current)setPhotoError(err.message);
         }
     };
-    const [chatHistory, setChatHistory] = useState([]);
-    const [response, setResponse] = useState('');
+    const [v80Initial]=useState(v80Load);
+    const [v80Chats,setV80Chats]=useState(()=>v80Initial.chats.length?v80Initial.chats:[v80New()]);
+    const [v80Active,setV80Active]=useState(()=>v80Initial.chats.some(c=>c.id===v80Initial.active)?v80Initial.active:v80Initial.chats[0]?.id||'');
+    const v80Current=v80Chats.find(c=>c.id===v80Active)||v80Chats[0];
+    const [v80Save,setV80Save]=useState(v80Initial.enabled);
+    const [v80Notice,setV80Notice]=useState('');
+    const [v80Query,setV80Query]=useState('');
+    const [v80Theme,setV80Theme]=useState(()=>{try{return localStorage.getItem(V80_THEME)==='light'?'light':'dark';}catch{return 'dark';}});
+    const [v80Busy,setV80Busy]=useState(false),v80Lock=useRef(false);
+    const [v80Pending,setV80Pending]=useState('');
+    const [v80Resume,setV80Resume]=useState(false);
+    const [v80Fresh,setV80Fresh]=useState(false);
+    const v80ResponseRef=useRef('');
+    const v80ContextRef=useRef(v80Current.context||[]);
+    const [chatHistory,setChatHistoryRaw]=useState(()=>v80Current.context||[]);
+    const setChatHistory=next=>{const val=typeof next==='function'?next(v80ContextRef.current):next;v80ContextRef.current=val;setChatHistoryRaw(val);};
+    const [response,setResponseRaw]=useState('');
+    const setResponse=next=>{const val=typeof next==='function'?next(v80ResponseRef.current):next;v80ResponseRef.current=val;setResponseRaw(val);};
+    useEffect(()=>{document.documentElement.dataset.nocTheme=v80Theme;try{localStorage.setItem(V80_THEME,v80Theme);}catch{}},[v80Theme]);
+    useEffect(()=>{if(!v80Save)return;try{v80Persist(v80Chats,v80Current.id);setV80Notice('Saved locally · ამ ბრაუზერში');}catch{setV80Notice('Storage full/unavailable — changes remain in this tab only. Export or remove old chats.');}},[v80Chats,v80Save,v80Current.id]);
+    useEffect(()=>{const f=e=>{if(e.key===V80_KEY){setV80Save(false);setV80Notice('History changed in another tab. Local saving paused; reload to use the other tab’s saved history.');}};window.addEventListener('storage',f);return()=>window.removeEventListener('storage',f);},[]);
+
     const [v70Record,setV70Record]=useState(null);
     const [v70VisualAttached,setV70VisualAttached]=useState(false);
-    const v70ConfirmVisual=()=>{if(!v70Record||!v70VisualAttached)return;const note=window.prompt('მხოლოდ გადამოწმებული პანელი, მეტრიკა, დრო (თბილისი), ერთეული და მნიშვნელობა. არ ჩაწეროთ პერსონალური მონაცემები ან დაუდასტურებელი მიზეზი.','');if(note&&window.confirm('ადასტურებთ, რომ ეს დაკვირვება სწორია და ეკუთვნის ამ ინციდენტს?'))setResponse(prev=>v70AddConfirmedObservation(prev,note));};
+    const v70ConfirmVisual=()=>{if(!v70Record||!v70VisualAttached)return;const note=window.prompt('მხოლოდ გადამოწმებული პანელი, მეტრიკა, დრო (თბილისი), ერთეული და მნიშვნელობა. არ ჩაწეროთ პერსონალური მონაცემები ან დაუდასტურებელი მიზეზი.','');if(note&&window.confirm('ადასტურებთ, რომ ეს დაკვირვება სწორია და ეკუთვნის ამ ინციდენტს?')){const revised=v70AddConfirmedObservation(v80ResponseRef.current,note);setResponse(revised);setV80Chats(old=>old.map(c=>c.id===v80Current.id?{...c,turns:c.turns.map((t,i)=>i===c.turns.length-1?{...t,answer:v80Clean(revised)}:t)}:c));}};
     const [v70MemoryNotice,setV70MemoryNotice]=useState('');
     const [v70UseMemory,setV70UseMemory]=useState(false);
     const v70Remember=()=>{
@@ -1479,7 +1532,7 @@ function App() {
         setKbForm({ id: '', title: '', severity: 'P2 - High', category: 'Runbook', service: '', platform: 'Aviator', content: '' });
         setKbSaveNotice(`✅ Runbook [${cleanId}] შეინახა!`);
     };
-    const handleAnalyze = async (overridePrompt = null, overrideModeId = null) => {
+    const handleAnalyzeCore = async (overridePrompt = null, overrideModeId = null, v80Regen = false) => {
         const rawInput = overridePrompt !== null ? overridePrompt : inputText;
         const photoToSend = overridePrompt === null ? attachedPhoto : null;
         if (isLoading || (!rawInput.trim() && !photoToSend))
@@ -1649,7 +1702,7 @@ function App() {
                 userParts.push({ inline_data: { mime_type: photoToSend.mimeType, data: photoToSend.base64 } });
             }
             contents = [
-                ...chatHistory.slice(-8),
+                ...(v80Resume && approvedContext && groqApproved && !v80Regen && !photoToSend && !evidence && !ultimateAttached ? chatHistory.slice(-8) : []),
                 { role: 'user', parts: userParts }
             ];
         }
@@ -1696,7 +1749,7 @@ function App() {
                 setChatHistory(prev => [
                     ...prev,
                     { role: 'user', parts: [{ text: sanitized || '[ფოტო]' }] },
-                    { role: 'model', parts: [{ text }] }
+                    { role: 'model', parts: [{ text: v80Clean(text,16000) }] }
                 ].slice(-12));
             }
             if (photoToSend) {
@@ -1716,7 +1769,46 @@ function App() {
         }
         } catch(err) { error642(sanitizeInput(String(err.message||err)).sanitized); setIsLoading(false); }
     };
-    return (React.createElement("div", { className: "min-h-screen bg-slate-950 text-slate-100 flex flex-col" },
+    const v80Reset=()=>{v80PhotoGeneration.current++;setResponse('');setInputText('');setAttachedPhoto(null);setPhotoError('');setUltimateAttached(null);setBridgeSummary(null);setChatHistory([]);setRagLast([]);setRagReason('New chat context');setV70Record(null);setV70VisualAttached(false);setV70MemoryNotice('');setErrorMsg('');setRedactedWarnings([]);setDetectedModeBadge('');setV80Resume(false);setV80Fresh(false);setActiveModeId('general_chat');setWorkspaceView('console');setMobileMenuOpen(false);};
+    const v80Open=id=>{if(v80Lock.current)return;v80Reset();setV80Active(id);const c=v80Chats.find(x=>x.id===id);if(c)setChatHistory(c.context||[]);};
+    const v80Create=()=>{if(v80Lock.current)return;const c=v80New();v80Reset();setV80Chats(old=>[c,...old]);setV80Active(c.id);};
+    const v80Rename=c=>{if(v80Lock.current)return;const t=window.prompt('Chat title',c.title);if(t?.trim())setV80Chats(old=>old.map(x=>x.id===c.id?{...x,title:v80Title(t)}:x));};
+    const v80Delete=c=>{if(v80Lock.current||!window.confirm('Delete this chat? Runbooks and Incident Memory are unchanged.'))return;const rest=v80Chats.filter(x=>x.id!==c.id);if(!rest.length)rest.push(v80New());if(v80Current.id===c.id){v80Reset();setV80Active(rest[0].id);setChatHistory(rest[0].context||[]);}setV80Chats(rest);};
+    const v80ToggleSave=checked=>{if(checked){if(!window.confirm('Company permits storing redacted conversation text in this browser? Storage is NOT encrypted. No images, tokens, or raw API objects are saved; redaction cannot guarantee removal of every secret.'))return;setV80Save(true);}else{try{localStorage.removeItem(V80_KEY);setV80Save(false);setV80Notice('Persistent history removed; chats remain in this tab.');}catch{setV80Notice('Could not remove persistent history. Clear this site’s chat storage manually.');}}};
+    const v80Feedback=(tid,value)=>setV80Chats(old=>old.map(c=>c.id===v80Current.id?{...c,turns:c.turns.map(t=>t.id===tid?{...t,feedback:t.feedback===value?'':value}:t)}:c));
+    const v80Export=()=>{const blob=new Blob([JSON.stringify({version:1,chats:v80Chats.map(v80Normalize)},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='noc-gpt-chats-private.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+    const handleAnalyze=async(overridePrompt=null,overrideModeId=null,regen=false)=>{
+       if(v80Lock.current||isLoading)return;
+       const raw=overridePrompt!==null?String(overridePrompt):inputText;
+       const photo=overridePrompt===null&&!!attachedPhoto;
+       if(!raw.trim()&&!photo)return;
+       const cid=v80Current.id, tid=crypto.randomUUID(), mode=overrideModeId||activeModeId;
+       const bound=!!ultimateAttached||!!bridgeSummary;
+       v80Lock.current=true;setV80Busy(true);setV80Pending(v80Clean(raw,16000)||'[Screenshot]');setV80Fresh(true);setResponse('');
+       if(regen)setChatHistory([]);
+       try{
+         await handleAnalyzeCore(overridePrompt,overrideModeId,regen);
+       }catch(e){setResponse('Request failed: '+v80Clean(e?.message,500));}
+       finally{
+         const answer=v80Clean(v80ResponseRef.current)||'No answer was returned. Review the request and diagnostics.';
+         const turn={id:tid,prompt:v80Clean(raw,16000)||'[Screenshot]',answer,photo,bound,mode,feedback:''};
+         // Only the existing conversational path may populate model context. Never replay live reports or image bytes.
+         const ctx=v80ContextRef.current;
+         setV80Chats(old=>old.map(c=>c.id===cid?{...c,title:c.turns.length?c.title:v80Title(turn.prompt),updated:Date.now(),turns:regen?[...c.turns.slice(0,-1),turn]:[...c.turns,turn],context:ctx}:c));
+         setInputText('');setV80Pending('');setV80Busy(false);v80Lock.current=false;
+       }
+    };
+    const v80Last=v80Current.turns.at(-1);
+    const v80Regenerate=()=>{if(!v80Last||v80Last.photo||v80Last.bound||ultimateAttached||bridgeSummary||attachedPhoto||v80Lock.current)return;handleAnalyze(v80Last.prompt,v80Last.mode,true);};
+    const v80Copy=async text=>{try{await navigator.clipboard.writeText(text);setV80Notice('Copied');}catch{setV80Notice('Clipboard unavailable — select the text manually.');}};
+    const h8=React.createElement;
+    const v80Transcript=h8('section',{className:'v80-transcript'},
+       !v80Current.turns.length&&!v80Pending&&h8('div',{className:'v80-welcome'},h8('div',{className:'v80-kicker'},'NOC GPT / V8.0'),h8('h2',null,'რით დაგეხმარო?'),h8('p',null,'Incident investigation · Jira · Handover · Runbooks'),h8('div',{className:'v80-suggestions'},...['გამოიძიე ინციდენტი #','მომიმზადე 12-საათიანი Handover','ამიხსენი ალერტის ტექნიკური არსი'].map(t=>h8('button',{key:t,onClick:()=>setInputText(t)},t)))),
+       ...v80Current.turns.map((t,i)=>h8('article',{key:t.id,className:'v80-turn'},h8('div',{className:'v80-user'},t.prompt,t.photo&&h8('small',null,' · Screenshot (not retained)')),h8('div',{className:'v80-answer'},h8('div',{className:'v80-kicker'},'NOC GPT'),!(v80Fresh&&i===v80Current.turns.length-1&&!v80Busy&&response)&&h8(MarkdownView,{content:t.answer}),h8('div',{className:'v80-actions'},h8('button',{onClick:()=>v80Copy(t.answer)},'Copy'),h8('button',{onClick:()=>v80Feedback(t.id,'up'),'aria-pressed':t.feedback==='up'},'Helpful'),h8('button',{onClick:()=>v80Feedback(t.id,'down'),'aria-pressed':t.feedback==='down'},'Not helpful'),i===v80Current.turns.length-1&&h8('button',{disabled:v80Busy||t.photo||t.bound||!!ultimateAttached||!!bridgeSummary||!!attachedPhoto,onClick:v80Regenerate},'Regenerate'))))),
+       v80Pending&&h8('article',{className:'v80-turn'},h8('div',{className:'v80-user'},v80Pending),h8('p',{className:'v80-kicker',role:'status'},'Investigating… waiting for validated response')));
+    const v80Sidebar=h8('section',{className:'v80-sidebar'},h8('div',{className:'v80-brand'},'NOC GPT',h8('small',null,' / V8.0')),h8('button',{className:'v80-new',disabled:v80Busy,onClick:v80Create},'+ New chat'),h8('input',{className:'v80-search',placeholder:'Search chats…',value:v80Query,onChange:e=>setV80Query(e.target.value)}),h8('div',{className:'v80-kicker'},'CONVERSATIONS'),h8('div',{className:'v80-history'},...v80Search(v80Chats,v80Query).map(c=>h8('div',{key:c.id,className:'v80-chatrow '+(c.id===v80Current.id?'selected':'')},h8('button',{disabled:v80Busy,onClick:()=>v80Open(c.id),title:c.title},c.title),h8('button',{disabled:v80Busy,onClick:()=>v80Rename(c),title:'Rename'},'✎'),h8('button',{disabled:v80Busy,onClick:()=>v80Delete(c),title:'Delete'},'×')))),h8('label',{className:'v80-check'},h8('input',{type:'checkbox',checked:v80Save,onChange:e=>v80ToggleSave(e.target.checked)}),'Save chats on this device'),h8('button',{className:'v80-small',onClick:v80Export},'Export private chat history'),h8('button',{className:'v80-small',onClick:()=>setV80Theme(v80Theme==='dark'?'light':'dark')},v80Theme==='dark'?'☀ Light mode':'☾ Dark mode'),v80Notice&&h8('p',{className:'v80-notice',role:'status'},v80Notice));
+
+    return (React.createElement("div", { className: "v80-shell min-h-screen bg-slate-950 text-slate-100 flex flex-col" },
         React.createElement("header", { className: "sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-4 py-2.5 space-y-2" },
             React.createElement("div", { className: "flex flex-wrap items-center justify-between gap-2" },
                 React.createElement("div", { className: "flex items-center gap-2.5" },
@@ -1726,8 +1818,8 @@ function App() {
                         React.createElement(Shield, { className: "w-5 h-5 text-slate-950" })),
                     React.createElement("div", null,
                         React.createElement("h1", { className: "text-sm sm:text-base font-bold text-white" },
-                            "AI NOC Engineer ",
-                            React.createElement("span", { className: "text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 ml-1" }, "ULTIMATE · 7.0 Senior NOC Intelligence")),
+                            "NOC GPT ",
+                            React.createElement("span", { className: "text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 ml-1" }, "V8.0 · Professional Workspace")),
                         React.createElement("p", { className: "text-[11px] text-slate-400 hidden sm:block" }, "SetantaBet Grafana + PagerDuty \u2022 Photo Input \u2022 Smart Chat")),
                     React.createElement("div", { className: "hidden md:flex items-center bg-slate-950 border border-slate-800 rounded-lg p-0.5 ml-3 text-xs" },
                         React.createElement("button", { onClick: () => setWorkspaceView('console'), className: `px-3 py-1.5 rounded-md font-semibold flex items-center gap-1.5 ${workspaceView === 'console' ? 'bg-cyan-500/20 text-cyan-300' : 'text-slate-400'}` },
@@ -1775,9 +1867,10 @@ function App() {
                     React.createElement("p", { className: "text-xs text-amber-300" }, "Cloud sync disabled. Use Export Backup / Chat JSON Sync. Only use a company-approved environment for internal data.")),
                 React.createElement("div", { className: "flex justify-end gap-2 pt-2" },
                     React.createElement("button", { onClick: handleSaveSettings, className: "px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white" }, "\u10E8\u10D4\u10DC\u10D0\u10EE\u10D5\u10D0 \u10D3\u10D0 \u10D2\u10D0\u10D2\u10E0\u10EB\u10D4\u10DA\u10D4\u10D1\u10D0"))))),
-        React.createElement("div", { className: "flex-1 flex" },
-            React.createElement("aside", { className: `${mobileMenuOpen ? 'fixed inset-y-24 left-0 z-20 block' : 'hidden'} lg:block lg:static w-72 bg-slate-900 border-r border-slate-800 p-3 space-y-1 overflow-y-auto shrink-0` },
-                React.createElement("div", { className: "px-2 py-1 text-[11px] font-bold uppercase text-cyan-400" }, "Company Tools / Aviator"),
+        React.createElement("div", { className: "v80-layout flex-1 flex" },
+            React.createElement("aside", { className: `${mobileMenuOpen ? 'fixed inset-y-24 left-0 z-20 block' : 'hidden'} v80-aside lg:block lg:static w-72 bg-slate-900 border-r border-slate-800 p-3 space-y-1 overflow-y-auto shrink-0` },
+                v80Sidebar,
+                React.createElement("details", {className:"v80-tools"}, React.createElement("summary",null,"NOC tools & modes"), React.createElement("div", { className: "px-2 py-1 text-[11px] font-bold uppercase text-cyan-400" }, "Company Tools / Aviator"),
                 COMPANY_SOP_MODES.map(m => {
                     const Icon = m.icon;
                     const active = workspaceView === 'console' && activeModeId === m.id;
@@ -1807,8 +1900,8 @@ function App() {
                                 ". ",
                                 m.name),
                             React.createElement("div", { className: "text-[11px] text-slate-400 truncate" }, m.kaName))));
-                })),
-            React.createElement("main", { className: "flex-1 p-4 sm:p-6 max-w-6xl mx-auto w-full space-y-5 overflow-y-auto" }, workspaceView === 'kb' ? (React.createElement("div", { className: "space-y-5" },
+                }))),
+            React.createElement("main", { className: "v80-main flex-1 p-4 sm:p-6 max-w-6xl mx-auto w-full space-y-5 overflow-y-auto" }, workspaceView === 'kb' ? (React.createElement("div", { className: "space-y-5" },
                 React.createElement("div", { className: "flex flex-wrap items-center justify-between gap-3" },
                     React.createElement("div", null,
                         React.createElement("h2", { className: "text-xl font-bold text-white" }, "Company Runbooks (Zero Re-Hosting)"),
@@ -1862,8 +1955,8 @@ function App() {
                         d.id !== 'RB-AVIATOR-001' && d.id !== 'RB-AVIATOR-002' && d.id !== 'RB-SETANTABET-001' && (React.createElement("button", { onClick: () => persistKB(kbDocs.filter(x => x.id !== d.id)), className: "text-slate-400 hover:text-red-400" },
                             React.createElement(Trash2, { className: "w-4 h-4" })))),
                     React.createElement("pre", { className: "text-xs font-mono text-slate-300 bg-slate-950 p-3 rounded-lg max-h-56 overflow-y-auto whitespace-pre-wrap" }, d.content))))))) : (React.createElement("div", { className: "space-y-5" },
-                React.createElement(AviatorWorkspace, {bridgeId}),
-                React.createElement(UltimateMonitor, {bridgeId, setBridgeId, bridgeMessage, bridgeConsent, setBridgeConsent, onAttach: value => {setUltimateAttached(value);setActiveModeId('incident_investigator');setInputText('მოცემულ მტკიცებულებებზე დაყრდნობით გამოიძიე ინციდენტი ან აღწერე არჩეული პანელები. თუ მონაცემები საკმარისია, მოამზადე მოკლე ქართული Jira კომენტარი. არ გამოიგონო მიზეზი, აღდგენის დრო ან რაოდენობა.');}, attached:ultimateAttached, onClear:()=>setUltimateAttached(null), isLoading}),
+                React.createElement("details",{className:"v80-tools"},React.createElement("summary",null,"NOC integrations · Grafana / PagerDuty / Aviator"),React.createElement("div",{className:"v80-tools-inner"},React.createElement(AviatorWorkspace, {bridgeId}),
+                React.createElement(UltimateMonitor, {bridgeId, setBridgeId, bridgeMessage, bridgeConsent, setBridgeConsent, onAttach: value => {if(v80Lock.current)return;setUltimateAttached(value);setActiveModeId('incident_investigator');setInputText('მოცემულ მტკიცებულებებზე დაყრდნობით გამოიძიე ინციდენტი ან აღწერე არჩეული პანელები. თუ მონაცემები საკმარისია, მოამზადე მოკლე ქართული Jira კომენტარი. არ გამოიგონო მიზეზი, აღდგენის დრო ან რაოდენობა.');}, attached:ultimateAttached, onClear:()=>{if(!v80Lock.current)setUltimateAttached(null);}, isLoading:isLoading||v80Busy}),
                 React.createElement("div", { className: "flex flex-wrap items-center justify-between gap-2" },
                     React.createElement("div", { className: "flex flex-wrap items-center gap-2" },
                         React.createElement("div", null,
@@ -1888,14 +1981,17 @@ function App() {
                     React.createElement("div", { className: "flex flex-wrap gap-2 pt-2" }, MENTOR_TOPICS.map(t => (React.createElement("button", { key: t, onClick: () => handleAnalyze(`მასწავლე "${t}" (${mentorLevel}) კომპანიის Runbook-ების მიხედვით.`, 'noc_mentor'), className: "px-2.5 py-1 rounded bg-emerald-500/10 text-emerald-300 text-xs" },
                         "+ ",
                         t)))))),
-                React.createElement("div", { className: "bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" },
-                    React.createElement("p", {className:"text-xs text-slate-400"}, "Send / Enter sends text to Groq via Ultimate Bridge. Only send approved data."),
+                )),
+                React.createElement("div",{className:"v80-chatflow"},v80Transcript,
+                React.createElement("div", { className: "v80-composer bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" },
+                    React.createElement("p", {className:"text-xs text-slate-400"}, "Read-only NOC · Send / Enter · Only approved work data"),
+                    React.createElement("label",{className:"v80-check"},React.createElement("input",{type:"checkbox",checked:v80Resume,onChange:e=>setV80Resume(e.target.checked),disabled:v80Busy}),"Allow prior ordinary chat context to Groq (requires both existing approvals; never replays incident reports or photos)"),
                     React.createElement("label", {className:"flex items-center gap-2 text-xs"}, React.createElement("input", {type:"checkbox",checked:approvedContext,onChange:e=>{setApprovedContext(e.target.checked);if(!e.target.checked)setChatHistory([]);}}), "Company approved sending attached photos and matching Runbook context to Groq (this page session)"),
                     React.createElement("div",{className:"rounded-lg border border-slate-700 p-2 text-xs text-slate-300 space-y-2"},
                         React.createElement("label",{className:"flex items-center gap-2"},React.createElement("input",{type:"checkbox",checked:v70UseMemory,onChange:e=>setV70UseMemory(e.target.checked)}),"V7.0 Incident Memory — კომპანიის მიერ ნებადართული ადგილობრივი ისტორია (არ იგზავნება AI-ზე)"),
                         React.createElement("button",{type:"button",disabled:isLoading,className:"text-red-300 underline",onClick:()=>{if(window.confirm('წაიშალოს მხოლოდ V7.0 ინციდენტების ადგილობრივი მეხსიერება? Runbook უცვლელია.')){localStorage.removeItem(V70_MEMORY_KEY);setV70MemoryNotice('ინციდენტების მეხსიერება წაიშალა.');}}},"Clear incident memory"),
                         v70MemoryNotice&&React.createElement("p",{role:"status"},v70MemoryNotice)),
-                    React.createElement("textarea", { rows: 5, value: inputText, onChange: e => setInputText(e.target.value), onKeyDown: e => {
+                    React.createElement("textarea", { rows: 3, disabled:v80Busy, value: inputText, onChange: e => setInputText(e.target.value), onKeyDown: e => {
                             if (e.key === 'Enter' && !e.shiftKey && !isLoading && (inputText.trim() || attachedPhoto)) {
                                 e.preventDefault();
                                 handleAnalyze();
@@ -1953,7 +2049,7 @@ function App() {
                 errorMsg && (React.createElement("div", { className: "bg-red-500/10 border border-red-500/40 rounded-xl p-4 text-sm text-red-300 flex items-center justify-between" },
                     React.createElement("span", null, errorMsg),
                     React.createElement("button", { onClick: () => !SECURE_MODE && setSettingsOpen(true), className: "px-3 py-1.5 rounded bg-slate-800 text-cyan-300 text-xs font-semibold" }, "API Key Setup"))),
-                response && !isLoading && (React.createElement("div", { className: "bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-xl" },
+                response && !isLoading && (React.createElement("div", { className: "v80-latest bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-xl" },
                     React.createElement("div", { className: "px-4 py-3 bg-slate-950 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2" },
                         React.createElement("span", { className: "text-sm font-semibold text-white" }, "AI \u10DE\u10D0\u10E1\u10E3\u10EE\u10D8"),
                         React.createElement("div", { className: "flex gap-2" },
@@ -1963,7 +2059,7 @@ function App() {
                             extractedJira && (React.createElement("button", { onClick: () => { navigator.clipboard.writeText(extractedJira); setCopiedJira(true); setTimeout(() => setCopiedJira(false), 1800); }, className: "px-2.5 py-1 rounded bg-cyan-500/20 text-cyan-300 text-xs" }, copiedJira ? 'Jira დაკოპირდა!' : 'Copy Jira')),
                             React.createElement("button", { onClick: () => { navigator.clipboard.writeText(response); setCopiedFull(true); setTimeout(() => setCopiedFull(false), 1800); }, className: "px-2.5 py-1 rounded bg-slate-800 text-slate-200 text-xs" }, copiedFull ? 'დაკოპირდა!' : 'Copy All'))),
                     React.createElement("div", { className: "p-5" },
-                        React.createElement(MarkdownView, { content: response }))))))))));
+                        React.createElement(MarkdownView, { content: response })))))))))));
 }
 class StartupBoundary extends React.Component {
     constructor(props) { super(props); this.state = { error: null }; }
