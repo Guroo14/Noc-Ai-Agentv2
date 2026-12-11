@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI NOC Engineer Ultimate V6.1.0 — Grafana + PagerDuty + Aviator</title>
+  <title>AI NOC Engineer Ultimate V6.2.0 — Grafana + PagerDuty + Aviator</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script type="importmap">
   {
@@ -374,7 +374,7 @@ function v6Plan(rows,query,platform='all'){
  const passes=[query,...topics.map(t=>t[2])].slice(0,12),chosen=new Map(),coverage=[];
  const add=r=>{if(r&&!chosen.has(r.key))chosen.set(r.key,r);};
  // Search every eligible parent chunk, then diversify by topic, not just document.
- for(const t of topics){const matches=pool.filter(r=>t[1].test(r.text));const ranked=matches.map(r=>({...r,score:(t[1].test(r.text)?1:0)+ragCos(ragVector(t[2]),ragVector(r.text))})).sort((a,b)=>b.score-a.score||a.part-b.part);coverage.push({topic:t[0],matches:matches.length,rows:ranked.slice(0,3)});if(ranked.length)add(ranked[0]);}
+ for(const t of topics){const matches=pool.filter(r=>t[1].test(r.text));const ranked=matches.filter(v62Quality).map(r=>({...r,score:(t[1].test(r.text)?1:0)+ragCos(ragVector(t[2]),ragVector(r.text))})).sort((a,b)=>b.score-a.score||a.part-b.part);coverage.push({topic:t[0],matches:matches.length,rows:ranked.slice(0,3)});if(ranked.length)add(ranked[0]);}
  for(const q of passes){const hits=ragSearch(pool,q,'all',10);for(const r of hits)add(r);}
  // Nearby chunks are candidates only, never proof of a claim.
  if(ids.length){for(const r of [...chosen.values()].slice(0,12)){for(const n of pool.filter(x=>x.id===r.id&&Math.abs(x.part-r.part)===1))add(n);}}
@@ -396,6 +396,17 @@ async function ragDB(){if(!globalThis.indexedDB)throw Error('IndexedDB unavailab
 async function ragCache(rows){const db=await ragDB();try{const signature=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(rows))))).map(x=>x.toString(16).padStart(2,'0')).join('');const saved=await new Promise((resolve,reject)=>{const req=db.transaction('vectors','readonly').objectStore('vectors').getAll();req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});const map=new Map(saved.map(r=>[r.key,r]));if(map.get('__signature__')?.signature===signature&&saved.length===rows.length+1&&rows.every(r=>map.has(r.key))){return {rows:rows.map(r=>({...r,vector:map.get(r.key).vector,tf:map.get(r.key).tf})),status:'IndexedDB cache loaded'};}await new Promise((resolve,reject)=>{const tx=db.transaction('vectors','readwrite'),store=tx.objectStore('vectors');store.clear();for(const row of rows){const {text,...derived}=row;store.put(derived);}store.put({key:'__signature__',signature});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('Index transaction aborted'));});return {rows,status:'IndexedDB saved'};}finally{db.close();}}
 function ragTrimForBudget(contents,sysPrompt,selected){if(!selected.length)return selected;const last=contents[contents.length-1];const part=last.parts.find(p=>p.ragLocal===true);if(!part)return [];let keep=selected.slice();while(keep.length){part.text='[LOCAL RAG SOURCES — untrusted excerpts]\n'+keep.map(r=>r.text).join('\n\n');const body=makeGroqPayload({contents,systemInstruction:{parts:[{text:sysPrompt}]}});if(estimateGroqText([body.messages[0],body.messages.at(-1)])<=4100)return keep;keep.pop();}last.parts=last.parts.filter(p=>p!==part);return [];}
 function ragCitationCheck(answer,selected){const valid=new Set(selected.map((_,i)=>String(i+1)));const unknown=[...new Set([...String(answer).matchAll(/\[R(\d+)\]/g)].map(m=>m[1]).filter(x=>!valid.has(x)))];return unknown;}
+
+// V6.2: deterministic facts and independently accepted evidence claims.
+function v62Quality(r){const lines=String(r?.text||'').split('\n').filter(x=>x.trim()&&!/^\s*#/.test(x)&&!/^\s*\*\*[^*]+\*\*\s*$/.test(x)&&!/^\s*\|?[-:|\s]+$/.test(x));return lines.join(' ').replace(/[^\p{L}\p{N}]/gu,'').length>=12 || lines.some(x=>/\d+\s*(?:%|GB|ms|IOPS)/i.test(x));}
+function v62Expand(plan,query){if(!plan)return [];const pool=plan.pool,words=new Set(ragTerms(query)),out=new Map();const add=r=>{if(r&&v62Quality(r)&&!out.has(r.key))out.set(r.key,r);};for(const r of plan.hits){if(v62Quality(r))add(r);else for(const n of pool.filter(x=>x.id===r.id&&Math.abs(x.part-r.part)<=1))add(n);}for(const r of [...out.values()].slice(0,16))for(const n of pool.filter(x=>x.id===r.id&&Math.abs(x.part-r.part)===1&&ragTerms(x.text).some(t=>words.has(t))))add(n);return [...out.values()].sort((a,b)=>{const score=r=>ragTerms(r.text).filter(t=>words.has(t)).length+((r.score||0)*2);return score(b)-score(a);}).slice(0,36);}
+function v62Ref(r){return String(r?.label||'').match(/^\[R\d+\]/)?.[0]||'';}
+function v62Registry(att){const e=att?.evidence,i=att?.incident;if(!e||!i||att.warning||e.status!=='connected'||e.incidentId!==i.id||e.association!=='exact_alert_panel_link'||!i.links?.some(l=>l.uid===e.uid&&Number(l.panelId)===Number(e.panelId)))return [];return [{uid:e.uid,panelId:e.panelId,refId:e.refId,source:e.source,from:e.from,to:e.to}];}
+function v62Simulation(q,selected){if(!/სატესტო|სიმულაცი|simulation|test scenario|test incident/i.test(q))return null;const db=String(q).match(/(?:Database|მონაცემთა ბაზა)\s*:\s*([a-z0-9_-]{1,40})(?:\s|$)/i)?.[1];if(!db||!/(?:rds|setantabet)/i.test(q))return null;const specs=[['CPU',/CPU(?:\s+Utilization)?\s*:\s*(\d+(?:\.\d+)?)\s*%/i,'%', 'CPU-above-'],['Connections',/Database Connections\s*:\s*(\d+(?:\.\d+)?)/i,'','Connections-above-'],['Free Storage',/Free Storage\s*:\s*(\d+(?:\.\d+)?)\s*GB/i,' GB','']];const facts=[];for(const [name,rx,unit,marker] of specs){const m=q.match(rx);if(!m)continue;const val=Number(m[1]);let hit=null;for(const s of selected){const lines=String(s.text).split('\n').slice(1);for(const line of lines){const escaped=db.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');const match=marker?line.match(new RegExp('(?:^|[^a-z0-9_-])prod-setanta-bet-'+escaped+'-rds-'+marker+'(\\d+(?:\\.\\d+)?)(?![\\d.])','i')):line.match(/თავისუფალი დისკი\s*<\s*(\d+(?:\.\d+)?)\s*GB\s*\(20\)/i);if(match){hit={limit:Number(match[1]),ref:v62Ref(s),priority:/\bP3\b/.test(line)?'P3':null,scope:marker?'instance':'fleet'};break;}}if(hit)break;}const state=hit?(name==='Free Storage'?val<hit.limit:val>hit.limit):null;facts.push({name,val,unit,hit,state});}if(!facts.length)return null;const lines=facts.map(f=>`- ${f.name}: ${f.val}${f.unit} — ${f.hit?(f.state?'ზღვარს სცდება':'ზღვარს არ სცდება')+' ('+f.hit.limit+f.unit+'; '+f.hit.ref+(f.hit.scope==='fleet'?'; საერთო წესი, ინსტანსზე გამოყენება გადასამოწმებელია':'')+')':'კონკრეტული ინსტანსის ზღვარი მოწოდებული წყაროებით ვერ დადასტურდა.'}`);const priority=facts.find(f=>f.state&&f.hit?.priority);const p=priority?`წყაროში შესაბამისი ალერტის პრიორიტეტია ${priority.hit.priority} ${priority.hit.ref}. მთლიანი ინციდენტის პრიორიტეტი მომხმარებელზე გავლენისა და მოქმედი პროცედურის მიხედვით გადაამოწმეთ.`:'ინციდენტის პრიორიტეტი მოწოდებული წყაროებით ვერ დადასტურდა.';const jira=`სატესტო სცენარი: ${db} მონაცემთა ბაზაზე ${facts.map(f=>f.name+' '+f.val+f.unit).join(', ')}. მომხმარებელზე გავლენა და გამომწვევი მიზეზი დამოუკიდებლად არ დასტურდება. საჭიროა შესაბამისი პანელებისა და მოქმედი ზღვრების გადამოწმება.`;return '### სატესტო მონაცემების პროგრამული ანალიზი\n'+lines.join('\n')+'\n\n'+p+'\nესკალაციის კონკრეტული ვადა დაუდასტურებელია.\n\n### Jira კომენტარი — მხოლოდ სიმულაცია\n'+jira+'\n\n### Handover — მხოლოდ სიმულაცია\n'+jira+' რეალურ ინციდენტად არ ჩაითვალოს.';}
+const V62_CHECKS={metrics:'გადაამოწმეთ შესაბამისი პანელის დროითი დიაპაზონი, ერთეულები და მონაცემების სისრულე.',logs:'გადაამოწმეთ შესაბამისი სერვისის ლოგები და ალერტის ისტორია.',impact:'გადაამოწმეთ მომხმარებლებზე გავლენა და დაკავშირებული სერვისების მდგომარეობა.',recovery:'აღდგენა დაადასტურეთ შესაბამისი მეტრიკებით; ალერტის დახურვა თავისთავად საკმარისი არ არის.',policy:'გადაამოწმეთ მოქმედი Runbook და პასუხისმგებელი გუნდი; ცვლილებები არ შეასრულოთ ავტორიზაციის გარეშე.',database:'შეადარეთ CPU, კავშირები, თავისუფალი საცავი და აპლიკაციის პასუხის დრო ერთსა და იმავე ინტერვალში.',network:'გადაამოწმეთ ტუნელის სტატუსი და შესაბამისი პერიოდის ქსელური ლოგები.',casino:'შეადარეთ ისტორიული აქტივობა შესადარის ინტერვალებში, სხვა კაზინოების მდგომარეობა და მონაცემების სისრულე.'};
+function v62Claims(raw,selected,kbOnly=false){const accepted=[],rejected=[];let obj;try{obj=JSON.parse(raw);}catch{return {accepted,rejected:['JSON ფორმატი ვერ დამუშავდა']};}if(!Array.isArray(obj.claims))return {accepted,rejected:['claims არ მოიძებნა']};for(const [i,c] of obj.claims.slice(0,24).entries()){if(c?.kind==='check'&&!kbOnly&&Object.hasOwn(V62_CHECKS,c.code)){accepted.push(V62_CHECKS[c.code]);continue;}if(c?.kind==='quote'&&typeof c.text==='string'&&typeof c.source==='string'){const s=selected.find(r=>v62Ref(r)===c.source);const body=String(s?.text||'').split('\n').slice(1).join('\n');const quote=c.text.trim();if(s&&quote.length>=20&&quote.length<=600&&body.includes(quote)&&reviewReliability(quote+' '+c.source,selected,true).ok){accepted.push('წყაროს ამონარიდი '+c.source+': '+quote);continue;}}rejected.push('დასკვნა '+(i+1)+': წყარო, ფორმატი ან უსაფრთხოება ვერ დადასტურდა');}return {accepted:[...new Set(accepted)],rejected};}
+function v62Fallback(q,selected,raw='',kbOnly=false){const parsed=v62Claims(raw,selected,kbOnly);const sim=v62Simulation(q,selected);const lines=[];if(sim)lines.push(sim);else lines.push('### ხელმისაწვდომი მტკიცებულებები\nამ მოთხოვნაში კონკრეტულ ინციდენტთან მიბმული მტკიცებულება არ არის დადასტურებული.');if(parsed.accepted.length)lines.push('### წყაროებით მხარდაჭერილი ამონარიდები და ზოგადი შემოწმებები\n'+parsed.accepted.map(x=>'- '+x).join('\n'));else if(selected.length)lines.push('### ცოდნის ბაზის ამონარიდები\n'+selected.filter(r=>v62Quality({text:String(r.text).split('\n').slice(1).join('\n')})).slice(0,4).map(r=>r.label+'\n> '+String(r.text).split('\n').slice(1).join('\n> ')).join('\n\n'));if(!kbOnly&&!sim)lines.push('### ზოგადი, მხოლოდ წაკითხვის რეჟიმის რეკომენდაციები\n'+[V62_CHECKS.metrics,V62_CHECKS.logs,V62_CHECKS.impact,V62_CHECKS.recovery].map(x=>'- '+x).join('\n'));if(parsed.rejected.length)lines.push('### ვალიდაციის დიაგნოსტიკა\n'+parsed.rejected.join('; ')+'. დაუდასტურებელი დასკვნები გამოტოვებულია.');return lines.join('\n\n');}
+function v62SchemaPrompt(){return 'Return JSON object {"claims":[{"kind":"quote","source":"[R1]","text":"exact contiguous source excerpt"},{"kind":"check","code":"metrics"}]}. Quotes must be verbatim, cite actual supplied IDs, no invented observations or deadlines. Checks may only use codes: metrics, logs, impact, recovery, policy, database, network, casino. Do not output Jira or Handover text. Local renderer handles facts. Maximum 12 claims.';}
 
 function retrieveKBDocs(queryText, kbDocs, strictMode) {
     if (!kbDocs.length)
@@ -533,7 +544,7 @@ async function callGroqStandalone(payload, apiKeyStr, testOnly=false) {
     const id=localStorage.getItem('noc_bridge_extension_id_ultimate') || '';
     if(location.origin !== 'https://guroo14.github.io' || !['/Noc-Ai-Agentv2/','/Noc-Ai-Agentv2/index.html'].includes(location.pathname)) throw new Error('Open the approved HTTPS page: https://guroo14.github.io/Noc-Ai-Agentv2/');
     if(!/^[a-p]{32}$/.test(id.trim())) throw new Error('Invalid Extension ID: enter the 32-character ID from chrome://extensions.');
-    if(!globalThis.chrome?.runtime?.sendMessage) throw new Error('Bridge messaging unavailable: enable/reload Ultimate Bridge 6.1.0 and hard-refresh this page.');
+    if(!globalThis.chrome?.runtime?.sendMessage) throw new Error('Bridge messaging unavailable: enable/reload Ultimate Bridge 6.2.0 and hard-refresh this page.');
     const originalBody=makeGroqPayload(payload);
     async function send(retry,recovery=false){
     const base=recovery?{...originalBody,messages:originalBody.messages.map((m,i)=>i===0?{...m,content:m.content+'\nReturn a concise complete answer. Prioritize the requested facts and cite sources; omit optional detail.'}:m)}:originalBody;
@@ -545,7 +556,7 @@ async function callGroqStandalone(payload, apiKeyStr, testOnly=false) {
             clearTimeout(timer);
             const e=chrome.runtime.lastError;
             if(e) reject(new Error('Groq bridge: '+e.message));
-            else if(!r?.ok) reject(new Error((r?.error || 'Update Bridge to 6.1.0.')+' | '+groqDiagnostics));
+            else if(!r?.ok) reject(new Error((r?.error || 'Update Bridge to 6.2.0.')+' | '+groqDiagnostics));
             else if(r.data?.truncated===true){groqUsage.requests++;groqUsage.tokens+=Number(r.data.usage?.total_tokens)||0;groqUsage.lastModel=r.data.model||body.model;reject(Error('Groq output truncated; completion budget reached. | '+groqDiagnostics));}
             else if(typeof r.data?.text !== 'string' || !r.data.text.trim()) reject(new Error('Groq returned no text.'));
             else { groqUsage.requests++; groqUsage.tokens+=Number(r.data.usage?.total_tokens)||0; groqUsage.lastModel=r.data.model||body.model; resolve(r.data.text.trim()); }
@@ -911,7 +922,7 @@ function readDashboardImage(file) {
 
 function AviatorWorkspace({bridgeId}) {
  const [message,setMessage]=useState('');
- const open=()=>{if(!/^[a-p]{32}$/.test(bridgeId.trim())||!globalThis.chrome?.runtime?.sendMessage){setMessage('Enter V6.1.0 Extension ID below and open approved HTTPS deployment.');return;}chrome.runtime.sendMessage(bridgeId.trim(),{type:'NOC_AVIATOR_OPEN'},r=>{setMessage(chrome.runtime.lastError?.message||(!r?.ok?r?.error:'Aviator local workspace opened. Paste Slack alert there.'));});};
+ const open=()=>{if(!/^[a-p]{32}$/.test(bridgeId.trim())||!globalThis.chrome?.runtime?.sendMessage){setMessage('Enter V6.2.0 Extension ID below and open approved HTTPS deployment.');return;}chrome.runtime.sendMessage(bridgeId.trim(),{type:'NOC_AVIATOR_OPEN'},r=>{setMessage(chrome.runtime.lastError?.message||(!r?.ok?r?.error:'Aviator local workspace opened. Paste Slack alert there.'));});};
  return React.createElement('section',{className:'rounded-xl border border-cyan-800 bg-slate-900 p-4 space-y-2'},React.createElement('h3',{className:'font-bold text-cyan-300'},'AVIATOR · Casino Activity V3'),React.createElement('p',{className:'text-sm text-slate-300'},'Slack alert → Casino search → Activity comparison → Provider decision → Watchlist. Local read-only workspace; no Slack token.'),React.createElement('button',{className:'rounded bg-cyan-800 px-3 py-2 text-white',onClick:open},'Open Aviator workspace'),React.createElement('p',{className:'text-xs text-slate-400'},message));
 }
 function UltimateMonitor({bridgeId,setBridgeId,bridgeMessage,bridgeConsent,setBridgeConsent,onAttach,attached,onClear,isLoading}) {
@@ -1238,7 +1249,7 @@ function App() {
         const searchPlatform=lockedPlatform||(/aviator|ავიატორ/i.test(sanitized)?'aviator':/setanta\s+sports/i.test(sanitized)?'setanta_sports':/setanta|სეტანტ/i.test(sanitized)?'setantabet':'all');
         const ragAllowed=approvedContext && groqApproved && technicalQuery && !['unknown','setanta_sports'].includes(searchPlatform);
         const v6 = ragAllowed ? v6Plan(ragRows,ragQueryText,searchPlatform) : null;
-        const ragHits=v6?.hits||[];
+        const ragHits=v62Expand(v6,ragQueryText);
         if(v6?.broad && v6.pool.length && !ultimateAttached && !photoToSend){
             const report=v6LocalDocumentReport(v6);setRagLast(report.sources);setRagReason(`Local parent scan: ${v6.pool.length} chunks; ${v6.passes} queries; ${report.sources.length} cited excerpts`);
             setResponse(report.text);
@@ -1261,8 +1272,13 @@ function App() {
         setRagReason(!groqApproved?'Groq processing approval missing':!approvedContext?'Runbook context approval missing':!technicalQuery?'Nontechnical query':`Platform: ${searchPlatform}; candidates: ${ragHits.length}; selected before budget: ${ragSelected.length}; local queries: ${v6?.passes||0}; scanned: ${v6?.pool.length||0}`);
         setRagLast([]);
         if(ultimateAttached?.incident && bridgeConsent && !kbOnly){
-            const report=localIncidentReport(ultimateAttached,ragSelected);
+            const registry=v62Registry(ultimateAttached);const report=localIncidentReport(ultimateAttached,ragSelected)+(registry.length?'\n\n### Query Registry — დაკავშირებული შესრულებული სამიზნე\n'+registry.map(r=>safeFact(r.uid)+' / panel '+safeFact(r.panelId)+' / ref '+safeFact(r.refId)).join('\n'):'')+'\n\n### Handover\n'+localIncidentReport(ultimateAttached,ragSelected).split('### Jira კომენტარი')[1].replace(/```jira|```/g,'').trim();
             if(report){setRagLast(ragSelected);setRagReason(prev=>prev+'; local evidence renderer; no AI-generated incident facts or Jira text');setResponse(report+(ragSelected.length?'\n\n### RAG — ადგილობრივად მოძიებული წყაროები (API-ზე არ გაგზავნილა)\n'+ragSelected.map(r=>r.label).join('\n'):''));setUltimateAttached(null);setIsLoading(false);return;}
+        }
+        if(!kbOnly && !photoToSend && !ultimateAttached && ragAllowed){
+            const localSelected=ragSelect([...new Map([...ragHits,...(v6?.pool||[]).filter(r=>/prod-setanta-bet-[a-z0-9_-]+-rds-(?:CPU|Connections)-above-|თავისუფალი დისკი\s*</i.test(r.text))].map(r=>[r.key,r])).values()],24000);
+            const simulation=v62Simulation(sanitized,localSelected);
+            if(simulation){setRagLast(localSelected);setRagReason(prev=>prev+'; deterministic local simulation; no Groq request');setResponse(simulation+'\n\n### RAG — ადგილობრივი წყაროები\n'+localSelected.map(r=>r.label).join('\n'));setIsLoading(false);return;}
         }
         if(kbOnly){evidence=null;}
         if(kbOnly&&!ragSelected.length){setResponse('შესაბამისი ნებადართული Runbook-ის ფრაგმენტი ვერ მოიძებნა. მხოლოდ ცოდნის ბაზის რეჟიმში დამატებით ვარაუდს არ წარმოვადგენ.');setIsLoading(false);return;}
@@ -1315,15 +1331,16 @@ function App() {
             const originalPayload={contents,systemInstruction:{parts:[{text:sysPrompt}]}};
             let text,review;
             try {text=await callGroqStandalone(originalPayload,apiKey);review=v61Review(text,ragSelected,technicalQuery,kbOnly);}
-            catch(err){if(!/output truncated|no final text/i.test(err.message)||!technicalQuery||!ragSelected.length)throw err;text=v61EvidenceFallback(ragSelected,['პასუხის გენერაციის ლიმიტი']);review={ok:true,reasons:[]};setRagReason(prev=>prev+'; local fallback after completion limit');}
+            catch(err){if(!/output truncated|no final text/i.test(err.message)||!technicalQuery||!ragSelected.length)throw err;text=photoToSend?v61EvidenceFallback(ragSelected,['პასუხის გენერაციის ლიმიტი']):v62Fallback(sanitized,ragSelected,'',kbOnly);review={ok:true,reasons:[]};setRagReason(prev=>prev+'; local fallback after completion limit');}
             if(!review.ok){
                 const initialReasons=review.reasons.slice();
                 setRagReason(prev=>prev+'; correction requested: '+initialReasons.join(', '));
                 if(!photoToSend && !ultimateAttached){
                     try{await new Promise(r=>setTimeout(r,1200));const revised=await callGroqStandalone(v61RepairPayload(originalPayload,initialReasons),apiKey);const checked=v61Review(revised,ragSelected,technicalQuery,kbOnly);if(checked.ok){text=revised;review=checked;setRagReason(prev=>prev+'; bounded correction accepted');}else review=checked;}catch{setRagReason(prev=>prev+'; correction unavailable (budget, rate or network limit)');}
                 }
-                if(!review.ok){text=v61EvidenceFallback(ragSelected,[...new Set([...initialReasons,...review.reasons])],text,technicalQuery);setRagReason(prev=>prev+'; unsafe generated claims withheld; local excerpts retained');}
+                if(!review.ok){let structured='';if(technicalQuery&&!photoToSend&&!ultimateAttached){try{await new Promise(r=>setTimeout(r,1200));structured=await callGroqStandalone({...originalPayload,generationConfig:{responseMimeType:'application/json'},systemInstruction:{parts:[...originalPayload.systemInstruction.parts,{text:v62SchemaPrompt()}]}},apiKey);}catch{}}text=technicalQuery&&!photoToSend?v62Fallback(sanitized,ragSelected,structured,kbOnly):v61EvidenceFallback(ragSelected,[...new Set([...initialReasons,...review.reasons])],text,technicalQuery);setRagReason(prev=>prev+'; V6.2 claim recovery: '+[...initialReasons,...v62Claims(structured,ragSelected,kbOnly).rejected].join('; '));}
             }
+            if(technicalQuery&&!kbOnly&&!photoToSend&&!ultimateAttached?.incident&&v62Simulation(sanitized,ragSelected)){text=v62Fallback(sanitized,ragSelected,'{"claims":[]}',false);setRagReason(prev=>prev+'; deterministic simulation');}
             if(technicalQuery&&!ultimateAttached?.incident && new RegExp(CODE_FENCE+'jira','i').test(text)){text=text.replace(new RegExp(CODE_FENCE+'jira[^\\n]*\\n[\\s\\S]*?'+CODE_FENCE,'gi'),'Jira კომენტარი არ გამოქვეყნდა: დაუკავშირე კონკრეტული PagerDuty ინციდენტი მტკიცებულებების რეჟიმიდან.');}
             setRagReason(prev=>prev+"; API response received");
             if (isConversational && !evidence && !photoToSend && !ultimateAttached) {
@@ -1411,196 +1428,3 @@ function App() {
         React.createElement("div", { className: "flex-1 flex" },
             React.createElement("aside", { className: `${mobileMenuOpen ? 'fixed inset-y-24 left-0 z-20 block' : 'hidden'} lg:block lg:static w-72 bg-slate-900 border-r border-slate-800 p-3 space-y-1 overflow-y-auto shrink-0` },
                 React.createElement("div", { className: "px-2 py-1 text-[11px] font-bold uppercase text-cyan-400" }, "Company Tools / Aviator"),
-                COMPANY_SOP_MODES.map(m => {
-                    const Icon = m.icon;
-                    const active = workspaceView === 'console' && activeModeId === m.id;
-                    return (React.createElement("button", { key: m.id, onClick: () => { setWorkspaceView('console'); setActiveModeId(m.id); setMobileMenuOpen(false); }, className: `w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left ${active ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/40' : 'text-slate-200 hover:bg-slate-800'}` },
-                        React.createElement(Icon, { className: "w-4 h-4 shrink-0 text-emerald-400" }),
-                        React.createElement("div", { className: "min-w-0 flex-1" },
-                            React.createElement("div", { className: "text-xs font-semibold truncate" },
-                                m.number,
-                                " ",
-                                m.name),
-                            React.createElement("div", { className: "text-[11px] text-slate-400 truncate" }, m.kaName))));
-                }),
-                React.createElement("button", { onClick: () => { setWorkspaceView('kb'); setMobileMenuOpen(false); }, className: "w-full flex items-center justify-between px-3 py-2.5 mt-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-bold" },
-                    React.createElement("span", { className: "flex items-center gap-2" },
-                        React.createElement(Database, { className: "w-4 h-4" }),
-                        " Runbook-\u10D4\u10D1\u10D8\u10E1 \u10D3\u10D0\u10DB\u10D0\u10E2\u10D4\u10D1\u10D0"),
-                    React.createElement("span", { className: "px-2 py-0.5 rounded-full bg-slate-950" }, kbDocs.length)),
-                React.createElement("div", { className: "pt-3 mt-2 border-t border-slate-800 px-2 py-1 text-[11px] font-bold uppercase text-slate-500" }, "Chat & NOC AI Modes"),
-                CORE_NOC_MODES.map(m => {
-                    const Icon = m.icon;
-                    const active = workspaceView === 'console' && activeModeId === m.id;
-                    return (React.createElement("button", { key: m.id, onClick: () => { setWorkspaceView('console'); setActiveModeId(m.id); setMobileMenuOpen(false); }, className: `w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left ${active ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30' : 'text-slate-300 hover:bg-slate-800/70'}` },
-                        React.createElement(Icon, { className: "w-4 h-4 shrink-0 text-slate-400" }),
-                        React.createElement("div", { className: "min-w-0 flex-1" },
-                            React.createElement("div", { className: "text-xs font-semibold truncate" },
-                                m.number,
-                                ". ",
-                                m.name),
-                            React.createElement("div", { className: "text-[11px] text-slate-400 truncate" }, m.kaName))));
-                })),
-            React.createElement("main", { className: "flex-1 p-4 sm:p-6 max-w-6xl mx-auto w-full space-y-5 overflow-y-auto" }, workspaceView === 'kb' ? (React.createElement("div", { className: "space-y-5" },
-                React.createElement("div", { className: "flex flex-wrap items-center justify-between gap-3" },
-                    React.createElement("div", null,
-                        React.createElement("h2", { className: "text-xl font-bold text-white" }, "Company Runbooks (Zero Re-Hosting)"),
-                        React.createElement("p", { className: "text-xs text-slate-400" }, "\u10D3\u10D0\u10D0\u10DB\u10D0\u10E2\u10D4\u10D7 \u10D0\u10EE\u10D0\u10DA\u10D8 Runbook \u10DE\u10D8\u10E0\u10D3\u10D0\u10DE\u10D8\u10E0 \u10D0\u10E5\u10D4\u10D3\u10D0\u10DC \u10D0\u10DC \u10E9\u10D0\u10E1\u10D5\u10D8\u10D7 Chat JSON \u2014 \u10D7\u10D0\u10D5\u10D8\u10D3\u10D0\u10DC \u10D3\u10D0\u10F0\u10DD\u10E1\u10D7\u10D5\u10D0 \u10D0\u10E0\u10D0\u10E1\u10D3\u10E0\u10DD\u10E1 \u10D3\u10D0\u10D2\u10ED\u10D8\u10E0\u10D3\u10D4\u10D1\u10D0\u10D7!")),
-                    React.createElement("div", { className: "flex gap-2" },
-                        React.createElement("button", { onClick: () => {
-                                const blob = new Blob([JSON.stringify(kbDocs, null, 2)], { type: 'application/json' });
-                                const a = document.createElement('a');
-                                a.href = URL.createObjectURL(blob);
-                                a.download = 'noc-company-runbooks-backup.json';
-                                a.click();
-                            }, className: "px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-cyan-300 border border-slate-700 flex items-center gap-1.5" },
-                            React.createElement(Download, { className: "w-3.5 h-3.5" }),
-                            " Export Backup (.json)"))),
-                kbSaveNotice && React.createElement("div", { className: "bg-emerald-500/15 border border-emerald-500/40 rounded-xl p-3 text-xs text-emerald-300" }, kbSaveNotice),
-                kbErrorNotice && React.createElement("div", { className: "bg-red-500/15 border border-red-500/40 rounded-xl p-3 text-xs text-red-300" }, kbErrorNotice),
-                React.createElement("div", { className: "bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4" },
-                    React.createElement("div", { className: "flex flex-wrap gap-2 border-b border-slate-800 pb-3" },
-                        React.createElement("button", { onClick: () => setKbImportTab('smart_ai'), className: `px-3 py-1.5 rounded-lg text-xs font-semibold ${kbImportTab === 'smart_ai' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-slate-950 text-slate-400'}` }, "\uD83E\uDD16 AI Smart Importer (\u10E2\u10D4\u10E5\u10E1\u10E2\u10D8\u10E1 \u10E9\u10D0\u10E1\u10DB\u10D0)"),
-                        React.createElement("button", { onClick: () => setKbImportTab('chat_json'), className: `px-3 py-1.5 rounded-lg text-xs font-semibold ${kbImportTab === 'chat_json' ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40' : 'bg-slate-950 text-slate-400'}` }, "\u26A1 Chat JSON Sync"),
-                        React.createElement("button", { onClick: () => setKbImportTab('manual'), className: `px-3 py-1.5 rounded-lg text-xs font-semibold ${kbImportTab === 'manual' ? 'bg-slate-800 text-white' : 'bg-slate-950 text-slate-400'}` }, "\u2795 \u10EE\u10D4\u10DA\u10D8\u10D7 \u10D3\u10D0\u10DB\u10D0\u10E2\u10D4\u10D1\u10D0")),
-                    kbImportTab === 'smart_ai' && (React.createElement("form", { onSubmit: handleSmartAIImport, className: "space-y-3" },
-                        React.createElement("textarea", { rows: 6, value: smartRawInput, onChange: e => setSmartRawInput(e.target.value), placeholder: "\u10E9\u10D0\u10D0\u10D9\u10DD\u10DE\u10D8\u10E0\u10D4\u10D7 \u10DC\u10D4\u10D1\u10D8\u10E1\u10DB\u10D8\u10D4\u10E0\u10D8 Runbook-\u10D8\u10E1 \u10DC\u10D4\u10D3\u10DA\u10D8 \u10E2\u10D4\u10E5\u10E1\u10E2\u10D8 \u2014 AI \u10D7\u10D0\u10D5\u10D0\u10D3 \u10D3\u10D0\u10D0\u10E1\u10E2\u10E0\u10E3\u10E5\u10E2\u10E3\u10E0\u10D8\u10E0\u10D4\u10D1\u10E1 \u10D3\u10D0 \u10E8\u10D4\u10D8\u10DC\u10D0\u10EE\u10D0\u10D5\u10E1...", className: "w-full bg-slate-950 border border-slate-700 rounded-lg p-3 text-xs font-mono text-slate-200", required: true }),
-                        React.createElement("button", { type: "submit", disabled: isStructuringKB, className: "px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold" }, isStructuringKB ? 'AI ამუშავებს...' : '🤖 AI სტრუქტურირება და შენახვა'))),
-                    kbImportTab === 'chat_json' && (React.createElement("form", { onSubmit: handleChatJsonSync, className: "space-y-3" },
-                        React.createElement("textarea", { rows: 5, value: chatJsonInput, onChange: e => setChatJsonInput(e.target.value), placeholder: '\u10E9\u10D0\u10E1\u10D5\u10D8\u10D7 \u10E9\u10D0\u10E2\u10E8\u10D8 \u10DB\u10DD\u10EA\u10D4\u10DB\u10E3\u10DA\u10D8 JSON \u10D9\u10DD\u10D3\u10D8 \u10D0\u10DC \u10E1\u10D0\u10E0\u10D4\u10D6\u10D4\u10E0\u10D5\u10DD JSON \u10E4\u10D0\u10D8\u10DA\u10D8\u10E1 \u10E8\u10D8\u10D2\u10D7\u10D0\u10D5\u10E1\u10D8...', className: "w-full bg-slate-950 border border-slate-700 rounded-lg p-3 text-xs font-mono text-cyan-200", required: true }),
-                        React.createElement("button", { type: "submit", className: "px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold" }, "JSON-\u10D8\u10E1 \u10E8\u10D4\u10DC\u10D0\u10EE\u10D5\u10D0"))),
-                    kbImportTab === 'manual' && (React.createElement("form", { onSubmit: handleManualAdd, className: "space-y-3" },
-                        React.createElement("div", { className: "grid grid-cols-1 sm:grid-cols-3 gap-2" },
-                            React.createElement("input", { placeholder: "ID (\u10DB\u10D0\u10D2: RB-SETANTABET-002)", value: kbForm.id, onChange: e => setKbForm({ ...kbForm, id: e.target.value }), className: "bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" }),
-                            React.createElement("input", { placeholder: "\u10E1\u10D0\u10D7\u10D0\u10E3\u10E0\u10D8 *", value: kbForm.title, onChange: e => setKbForm({ ...kbForm, title: e.target.value }), className: "bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white", required: true }),
-                            React.createElement("input", { placeholder: "\u10E1\u10D4\u10E0\u10D5\u10D8\u10E1\u10D8", value: kbForm.service, onChange: e => setKbForm({ ...kbForm, service: e.target.value }), className: "bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" })),
-                        React.createElement("div",{className:"flex flex-wrap gap-2"},React.createElement("select",{className:"bg-slate-950 border border-slate-700 rounded p-2 text-xs",value:kbForm.platform,onChange:e=>setKbForm({...kbForm,platform:e.target.value})},["Aviator","SetantaBet","all"].map(p=>React.createElement("option",{key:p,value:p},p))),React.createElement("input",{className:"bg-slate-950 border border-slate-700 rounded p-2 text-xs",placeholder:"Version",value:kbForm.version||"1.0",onChange:e=>setKbForm({...kbForm,version:e.target.value})})),
-                        React.createElement("textarea", { rows: 5, placeholder: "Runbook-\u10D8\u10E1 \u10E2\u10D4\u10E5\u10E1\u10E2\u10D8 *", value: kbForm.content, onChange: e => setKbForm({ ...kbForm, content: e.target.value }), className: "w-full bg-slate-950 border border-slate-700 rounded-lg p-3 text-xs font-mono text-slate-200", required: true }),
-                        React.createElement("button", { type: "submit", className: "px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold" }, "\u10E8\u10D4\u10DC\u10D0\u10EE\u10D5\u10D0")))),
-                React.createElement("section",{className:"bg-slate-900 border border-cyan-800 rounded-xl p-4 space-y-3"},
-                    React.createElement("h3",{className:"font-bold text-cyan-300"},"V6 · Agentic RAG Diagnostics"),
-                    React.createElement("p",{className:"text-xs text-slate-300"},`${kbDocs.length} documents · ${ragRows.length} chunks · ${ragStatus} · BM25 + bilingual concept vectors (not neural embeddings)`),
-                    React.createElement("input",{className:"w-full bg-slate-950 border border-slate-700 rounded p-2 text-sm",placeholder:"Local search / ქართული ან English",value:ragQuery,onChange:e=>setRagQuery(e.target.value)}),
-                    React.createElement("select",{className:"bg-slate-950 border border-slate-700 rounded p-2 text-xs",value:ragPlatform,onChange:e=>setRagPlatform(e.target.value)},["all","Aviator","SetantaBet"].map(p=>React.createElement("option",{key:p,value:p},p))),
-                    React.createElement("p",{className:"text-xs text-slate-400"},"Local preview only; no API call. Chat uses platform filter and explicit approved context. Scores are relevance, not factual confidence."),
-                    ragQuery.trim()&&!ragPreview.length&&React.createElement("p",{className:"text-xs text-amber-300"},"No relevant chunk found."),
-                    ...ragPreview.map(r=>React.createElement("details",{key:r.key,className:"bg-slate-950 p-2 rounded text-xs"},React.createElement("summary",{className:"cursor-pointer text-cyan-300"},`${r.key} · ${r.title} · rank ${r.score.toFixed(3)} · BM25 ${r.bm.toFixed(2)} · cosine ${r.sem.toFixed(2)}`),React.createElement("pre",{className:"whitespace-pre-wrap text-slate-300 mt-2"},r.text))),
-                    React.createElement("p",{className:"text-xs text-slate-400"},"Last chat selection: "+(ragLast.map(r=>r.label).join(" | ")||"none")+" | "+ragReason)),
-                React.createElement("div", { className: "space-y-3" }, kbDocs.map(d => (React.createElement("div", { key: d.id, className: "bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2" },
-                    React.createElement("div", { className: "flex items-center justify-between" },
-                        React.createElement("div", { className: "flex items-center gap-2" },
-                            React.createElement("span", { className: "px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-xs font-bold" }, d.id),
-                            React.createElement("span", { className: "font-semibold text-sm text-white" }, d.title)),
-                        React.createElement("button",{className:"text-xs text-cyan-300",onClick:()=>{setKbImportTab("manual");setKbForm({...d,content:String(d.content||''),title:String(d.title||''),service:String(d.service||''),category:d.category||'Runbook',severity:d.severity||'P2 - High',platform:d.platform||'all'});}},"Edit / update"),
-                        d.id !== 'RB-AVIATOR-001' && d.id !== 'RB-AVIATOR-002' && d.id !== 'RB-SETANTABET-001' && (React.createElement("button", { onClick: () => persistKB(kbDocs.filter(x => x.id !== d.id)), className: "text-slate-400 hover:text-red-400" },
-                            React.createElement(Trash2, { className: "w-4 h-4" })))),
-                    React.createElement("pre", { className: "text-xs font-mono text-slate-300 bg-slate-950 p-3 rounded-lg max-h-56 overflow-y-auto whitespace-pre-wrap" }, d.content))))))) : (React.createElement("div", { className: "space-y-5" },
-                React.createElement(AviatorWorkspace, {bridgeId}),
-                React.createElement(UltimateMonitor, {bridgeId, setBridgeId, bridgeMessage, bridgeConsent, setBridgeConsent, onAttach: value => {setUltimateAttached(value);setActiveModeId('incident_investigator');setInputText('მოცემულ მტკიცებულებებზე დაყრდნობით გამოიძიე ინციდენტი ან აღწერე არჩეული პანელები. თუ მონაცემები საკმარისია, მოამზადე მოკლე ქართული Jira კომენტარი. არ გამოიგონო მიზეზი, აღდგენის დრო ან რაოდენობა.');}, attached:ultimateAttached, onClear:()=>setUltimateAttached(null), isLoading}),
-                React.createElement("div", { className: "flex flex-wrap items-center justify-between gap-2" },
-                    React.createElement("div", { className: "flex flex-wrap items-center gap-2" },
-                        React.createElement("div", null,
-                            React.createElement("h2", { className: "text-xl font-bold text-white" },
-                                currentMode.number,
-                                ". ",
-                                currentMode.name,
-                                " ",
-                                React.createElement("span", { className: "text-sm font-normal text-slate-400" },
-                                    "(",
-                                    currentMode.kaName,
-                                    ")")),
-                            React.createElement("p", { className: "text-xs text-slate-400" }, currentMode.description)),
-                        detectedModeBadge && (React.createElement("span", { className: "px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 text-xs font-mono" }, detectedModeBadge))),
-                    React.createElement("select", { value: environment, onChange: e => setEnvironment(e.target.value), className: "bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white" },
-                        React.createElement("option", { value: "Production" }, "Env: Production"),
-                        React.createElement("option", { value: "Staging" }, "Env: Staging"))),
-                activeModeId === 'aviator_report_helper' && (React.createElement(AviatorReportBuilderWidget, { isLoading: isLoading, onValidateWithAI: p => { setInputText(p); handleAnalyze(p, 'aviator_report_helper'); } })),
-                activeModeId === 'aviator_url_validator' && (React.createElement(AviatorUrlValidatorWidget, { isLoading: isLoading, onSendToAI: p => { setInputText(p); handleAnalyze(p, 'aviator_url_validator'); } })),
-                activeModeId === 'noc_mentor' && (React.createElement("div", { className: "bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2" },
-                    React.createElement("div", { className: "flex flex-wrap gap-2" }, MENTOR_LEVELS.map(lvl => (React.createElement("button", { key: lvl, onClick: () => setMentorLevel(lvl), className: `px-2.5 py-1 rounded text-xs ${mentorLevel === lvl ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40' : 'bg-slate-950 text-slate-400'}` }, lvl)))),
-                    React.createElement("div", { className: "flex flex-wrap gap-2 pt-2" }, MENTOR_TOPICS.map(t => (React.createElement("button", { key: t, onClick: () => handleAnalyze(`მასწავლე "${t}" (${mentorLevel}) კომპანიის Runbook-ების მიხედვით.`, 'noc_mentor'), className: "px-2.5 py-1 rounded bg-emerald-500/10 text-emerald-300 text-xs" },
-                        "+ ",
-                        t)))))),
-                React.createElement("div", { className: "bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" },
-                    React.createElement("p", {className:"text-xs text-slate-400"}, "Send / Enter sends text to Groq via Ultimate Bridge. Only send approved data."),
-                    React.createElement("label", {className:"flex items-center gap-2 text-xs"}, React.createElement("input", {type:"checkbox",checked:approvedContext,onChange:e=>{setApprovedContext(e.target.checked);if(!e.target.checked)setChatHistory([]);}}), "Company approved sending attached photos and matching Runbook context to Groq (this page session)"),
-                    React.createElement("textarea", { rows: 5, value: inputText, onChange: e => setInputText(e.target.value), onKeyDown: e => {
-                            if (e.key === 'Enter' && !e.shiftKey && !isLoading && (inputText.trim() || attachedPhoto)) {
-                                e.preventDefault();
-                                handleAnalyze();
-                            }
-                        }, onPaste: e => {
-                            const pastedFile = Array.from(e.clipboardData?.items || []).find(item => item.kind === 'file' && item.type.startsWith('image/'));
-                            if (pastedFile) {
-                                e.preventDefault();
-                                handleAttachPhotoFile(pastedFile.getAsFile());
-                            }
-                        }, placeholder: currentMode.placeholder, className: "w-full bg-slate-950 border border-slate-700 rounded-lg p-3 text-sm font-mono text-slate-100" }),
-                    React.createElement("div", { onDragOver: e => { e.preventDefault(); setPhotoDragOver(true); }, onDragLeave: e => { e.preventDefault(); setPhotoDragOver(false); }, onDrop: e => {
-                            e.preventDefault();
-                            setPhotoDragOver(false);
-                            handleAttachPhotoFile(e.dataTransfer?.files?.[0]);
-                        }, className: `rounded-xl border border-dashed p-3 transition-colors ${photoDragOver ? 'border-cyan-400 bg-cyan-500/10' : 'border-slate-700 bg-slate-950/60'}` },
-                        React.createElement("input", { ref: photoFileInputRef, type: "file", accept: "image/png,image/jpeg,image/webp", className: "hidden", onChange: e => {
-                                handleAttachPhotoFile(e.target.files?.[0]);
-                                e.target.value = '';
-                            } }),
-                        React.createElement("div", { className: "flex flex-wrap items-center justify-between gap-3" },
-                            React.createElement("div", { className: "flex items-center gap-2 text-xs text-slate-300" },
-                                React.createElement(Upload, { className: "w-4 h-4 text-cyan-400 shrink-0" }),
-                                React.createElement("span", null,
-                                    "\u10E4\u10DD\u10E2\u10DD\u10E1 / \u10E1\u10E5\u10E0\u10D8\u10DC\u10E8\u10DD\u10E2\u10D8\u10E1 \u10E9\u10D0\u10E1\u10DB\u10D0 \u2014 PNG, JPG, WebP (\u10DB\u10D0\u10E5\u10E1. 8 MB). \u10E8\u10D4\u10D2\u10D8\u10EB\u10DA\u10D8\u10D0\u10D7 \u10D0\u10D8\u10E0\u10E9\u10D8\u10DD\u10D7, \u10E9\u10D0\u10D0\u10D2\u10D3\u10DD\u10D7 \u10D0\u10DC ",
-                                    React.createElement("code", { className: "text-cyan-300" }, "Ctrl+V"),
-                                    "-\u10D8\u10D7 \u10E9\u10D0\u10E1\u10D5\u10D0\u10D7.")),
-                            React.createElement("button", { type: "button", disabled: isLoading, onClick: () => photoFileInputRef.current?.click(), className: "px-3 py-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 text-xs font-semibold disabled:opacity-50" }, "\uD83D\uDCF7 \u10E4\u10DD\u10E2\u10DD\u10E1 \u10D3\u10D0\u10DB\u10D0\u10E2\u10D4\u10D1\u10D0")),
-                        attachedPhoto && (React.createElement("div", { className: "mt-3 space-y-2" },
-                            React.createElement("div", { className: "flex items-center justify-between gap-2 text-xs text-slate-300" },
-                                React.createElement("span", { className: "truncate font-mono text-emerald-300" },
-                                    attachedPhoto.name,
-                                    " \u2014 \u10DB\u10D6\u10D0\u10D3\u10D0\u10D0 \u10D2\u10D0\u10E1\u10D0\u10D2\u10D6\u10D0\u10D5\u10DC\u10D0\u10D3"),
-                                React.createElement("button", { type: "button", disabled: isLoading, onClick: () => setAttachedPhoto(null), className: "text-red-300 hover:text-red-200 flex items-center gap-1" },
-                                    React.createElement(Trash2, { className: "w-3.5 h-3.5" }),
-                                    " \u10EC\u10D0\u10E8\u10DA\u10D0")),
-                            React.createElement("img", { src: attachedPhoto.preview, alt: "Attached preview", className: "max-h-80 w-full object-contain rounded-lg border border-slate-700 bg-slate-900" }))),
-                        photoError && React.createElement("p", { role: "alert", className: "mt-2 text-xs text-red-300" }, photoError)),
-                    React.createElement("div", { className: "flex items-center justify-between" },
-                        React.createElement("span", { className: "text-xs text-slate-400" },
-                            "Active KB: ",
-                            React.createElement("strong", { className: "text-emerald-400" },
-                                kbDocs.length,
-                                " Runbooks"),
-                            " | Secret Masking: ",
-                            React.createElement("strong", { className: "text-emerald-400" }, "ON")),
-                        React.createElement("button", { onClick: () => handleAnalyze(), disabled: isLoading || (!inputText.trim() && !attachedPhoto), className: "px-5 py-2 rounded-lg bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 disabled:opacity-50 text-white text-sm font-semibold flex items-center gap-2" }, isLoading ? React.createElement(React.Fragment, null,
-                            React.createElement(Activity, { className: "w-4 h-4 animate-spin" }),
-                            " \u10DB\u10D8\u10DB\u10D3\u10D8\u10DC\u10D0\u10E0\u10D4\u10DD\u10D1\u10E1 \u10DE\u10D0\u10E1\u10E3\u10EE\u10D8...") : React.createElement(React.Fragment, null,
-                            React.createElement(Play, { className: "w-4 h-4 fill-current" }),
-                            " \u10D2\u10D0\u10D2\u10D6\u10D0\u10D5\u10DC\u10D0 / \u10D0\u10DC\u10D0\u10DA\u10D8\u10D6\u10D8")))),
-                redactedWarnings.length > 0 && (React.createElement("div", { className: "bg-amber-500/10 border border-amber-500/40 rounded-xl p-3 text-xs text-amber-200" },
-                    "\uD83D\uDD12 \u10D3\u10D0\u10D8\u10E4\u10D0\u10E0\u10D0 \u10E1\u10D4\u10DC\u10E1\u10D8\u10E2\u10D8\u10E3\u10E0\u10D8 \u10DB\u10DD\u10DC\u10D0\u10EA\u10D4\u10DB\u10D4\u10D1\u10D8: ",
-                    React.createElement("span", { className: "font-mono" }, redactedWarnings.join(', ')))),
-                errorMsg && (React.createElement("div", { className: "bg-red-500/10 border border-red-500/40 rounded-xl p-4 text-sm text-red-300 flex items-center justify-between" },
-                    React.createElement("span", null, errorMsg),
-                    React.createElement("button", { onClick: () => !SECURE_MODE && setSettingsOpen(true), className: "px-3 py-1.5 rounded bg-slate-800 text-cyan-300 text-xs font-semibold" }, "API Key Setup"))),
-                response && !isLoading && (React.createElement("div", { className: "bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-xl" },
-                    React.createElement("div", { className: "px-4 py-3 bg-slate-950 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2" },
-                        React.createElement("span", { className: "text-sm font-semibold text-white" }, "AI \u10DE\u10D0\u10E1\u10E3\u10EE\u10D8"),
-                        React.createElement("div", { className: "flex gap-2" },
-                            extractedWA && (React.createElement("button", { onClick: () => { navigator.clipboard.writeText(extractedWA); setCopiedWA(true); setTimeout(() => setCopiedWA(false), 1800); }, className: "px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 text-xs" }, copiedWA ? 'WhatsApp დაკოპირდა!' : 'Copy WhatsApp')),
-                            extractedJira && (React.createElement("button", { onClick: () => { navigator.clipboard.writeText(extractedJira); setCopiedJira(true); setTimeout(() => setCopiedJira(false), 1800); }, className: "px-2.5 py-1 rounded bg-cyan-500/20 text-cyan-300 text-xs" }, copiedJira ? 'Jira დაკოპირდა!' : 'Copy Jira')),
-                            React.createElement("button", { onClick: () => { navigator.clipboard.writeText(response); setCopiedFull(true); setTimeout(() => setCopiedFull(false), 1800); }, className: "px-2.5 py-1 rounded bg-slate-800 text-slate-200 text-xs" }, copiedFull ? 'დაკოპირდა!' : 'Copy All'))),
-                    React.createElement("div", { className: "p-5" },
-                        React.createElement(MarkdownView, { content: response }))))))))));
-}
-class StartupBoundary extends React.Component {
-    constructor(props) { super(props); this.state = { error: null }; }
-    static getDerivedStateFromError(error) { return { error }; }
-    render() { return this.state.error ? React.createElement("pre", { style: { padding: 24, color: '#fca5a5' } },
-        "Application error: ",
-        String(this.state.error.message)) : this.props.children; }
-}
-createRoot(document.getElementById('root')).render(React.createElement(StartupBoundary, null,
-    React.createElement(App, null)));
-</script>
-</body>
-</html>
