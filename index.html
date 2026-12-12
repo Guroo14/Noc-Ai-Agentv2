@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PI4R180uCbJialT+UEIx+iWbwUlNPlOXsNHWbuwMbnU='; style-src 'unsafe-inline'; worker-src blob:; img-src blob: data:; connect-src https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-aVHKcz03tnXughkT20Kxvw6WMFEeNJTV3aG+I5tJfGY='; style-src 'unsafe-inline'; worker-src blob:; img-src blob: data:; connect-src https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NOC GPT · Ultimate Intelligence Edition</title>
 <style>
 :root{color-scheme:dark;--bg:#0e0e13;--rail:#131318;--panel:#17171f;--hover:#21212c;--line:#2a2933;--ink:#f2f0f6;--muted:#aaa7b7;--accent:#ff5475;--rose:#351b28;--good:#6adaac;--shadow:#0007}
@@ -1207,12 +1207,24 @@ const clockLabel=t=>t?new Intl.DateTimeFormat(options.lang==='en'?'en':'ka',{dat
 function timeText(t){return t&&Number.isFinite(Date.parse(t))?clockLabel(t):'—';}
 const blankTime=(hours=12)=>new Date(Date.now()-hours*3600000).toISOString();
 const connectButton=()=>btn(word('settings'),openSettings);
+const incidentFilters={status:"active",hours:"12",auto:"0"};
+let incidentSwitchRefresh=false;
 function incidentView(workspace){
  heading(workspace,'ინციდენტები','Incidents',tr('PagerDuty-ის ჩანაწერები და ცვლის აქტიური საკითხები.','PagerDuty records and current shift issues.'));
  const scope=platform,results=node('div',{}),msg=node('p',{class:'muted',role:'status'}),connection=choose([],'','PagerDuty');
- const status=choose([['active',tr('აქტიური და მიღებული','Active and acknowledged')],...enums.status.filter(s=>s!=='unknown').map(s=>[s,statusName(s)]),['all',tr('ყველა','All')]],'active',word('status'));
- const hours=choose([['12','12 h'],['24','24 h'],['72','72 h'],['167','167 h']],'12','Period'), search=searchBox(word('search'));
- const auto=choose([['0',tr('გამორთულია','Off')],['2','2 min'],['5','5 min'],['10','10 min']],'0','Auto-refresh');
+ const status=choose([['active',tr('აქტიური და მიღებული','Active and acknowledged')],...enums.status.filter(s=>s!=='unknown').map(s=>[s,statusName(s)]),['all',tr('ყველა','All')]],incidentFilters.status,word('status'));
+ const hours=choose([['12','12 h'],['24','24 h'],['72','72 h'],['167','167 h']],incidentFilters.hours,'Period'), search=searchBox(word('search'));
+ const auto=choose([['0',tr('გამორთულია','Off')],['2','2 min'],['5','5 min'],['10','10 min']],incidentFilters.auto,'Auto-refresh');
+ const scopeSelect=choose(state.platforms,scope,word('platform'));
+ scopeSelect.disabled=!!pending||locked;
+ scopeSelect.addEventListener('change',()=>{
+  if(pending||locked){scopeSelect.value=scope;return;}
+  incidentFilters.status=status.value;incidentFilters.hours=hours.value;incidentFilters.auto=auto.value;
+  incidentSwitchRefresh=true;
+  $('platform').value=scopeSelect.value;
+  $('platform').dispatchEvent(new Event('change'));
+ });
+ for(const [el,key] of [[status,'status'],[hours,'hours'],[auto,'auto']])el.addEventListener('change',()=>{incidentFilters[key]=el.value;});
  let loading=false, timer;
  const draw=()=>{
   const snapshot=live.get(scope), records=(snapshot?.items||[]).filter(i=>match(i.title+' '+i.service+' '+i.id,search.value));
@@ -1242,26 +1254,32 @@ function incidentView(workspace){
  };
  const connect=async()=>{
   const items=(await bridgeCall('connections',scope)).filter(i=>i.type==='pagerduty');
+  const previous=connection.value;
   connection.replaceChildren(...items.map(i=>new Option(i.id,i.id)));
+  if(items.some(i=>i.id===previous))connection.value=previous;
   if(!items.length)fail('ამ პლატფორმისთვის PagerDuty არ არის კონფიგურირებული','PagerDuty is not configured for this platform');
  };
  const refresh=async()=>{
   if(loading)return;loading=true;msg.textContent=tr('იტვირთება…','Loading…');
   try{
-   if(!connection.value)await connect();
+   await connect();
+   if(!workspace.isConnected)return;
    const data=await bridgeCall('incidents',scope,connection.value,{status:status.value,since:blankTime(Number(hours.value)),until:time()});
+   if(!workspace.isConnected)return;
    live.set(scope,{...data,at:time(),connection:connection.value,status:status.value});msg.textContent='';draw();
   }catch(error){msg.textContent=error.message;}
   finally{loading=false;}
  };
- auto.addEventListener('change',()=>{
+ const setupTimer=()=>{
   clearInterval(timer);if(Number(auto.value))timer=setInterval(()=>{
    if(!workspace.isConnected){clearInterval(timer);return;}if(!document.hidden)void refresh();
   },Number(auto.value)*60000);
- });
+ };
+ auto.addEventListener('change',setupTimer);setupTimer();
  search.addEventListener('input',draw);
- workspace.append(row(btn(tr('განახლება','Refresh'),refresh,'primary'),connectButton(),search),row(field('PagerDuty',connection),field(word('status'),status),field(tr('პერიოდი','Period'),hours),field(tr('ავტომატური განახლება','Auto-refresh'),auto)),msg,results);
- if(options.bridge)connect().catch(error=>{msg.textContent=error.message;});draw();
+ workspace.append(row(btn(tr('განახლება','Refresh'),refresh,'primary'),connectButton(),search),row(field(word('platform'),scopeSelect),field('PagerDuty',connection),field(word('status'),status),field(tr('პერიოდი','Period'),hours),field(tr('ავტომატური განახლება','Auto-refresh'),auto)),msg,results);
+ const switched=incidentSwitchRefresh;incidentSwitchRefresh=false;
+ if(options.bridge){if(switched)void refresh();else connect().catch(error=>{msg.textContent=error.message;});}draw();
 }
 function metricSummary(metric){
  const series=metric.series.map(points=>statistics(points.map(p=>p[1]))).filter(Boolean);
@@ -1595,6 +1613,7 @@ $('newChat').addEventListener('click',()=>{
 $('chatSearch').addEventListener('input',renderHistory);
 $('platform').addEventListener('change',event=>{
  if(pending||locked)return;
+ if(locationKey==='incidents')incidentSwitchRefresh=true;
  platform=event.target.value;selectedChat='';draft='';attachmentEvidence=null;releaseImages();taskKind='auto';render();
 });
 $('theme').addEventListener('click',()=>{options.theme=options.theme==='dark'?'light':'dark';prefs();applyPreferences();renderShell();});
