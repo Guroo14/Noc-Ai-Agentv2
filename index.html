@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ZMLUIGRp299go4EngvCGGeEtx58+B5qwGlW4clQ83P4='; style-src 'unsafe-inline'; worker-src blob:; img-src blob: data:; connect-src https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PI4R180uCbJialT+UEIx+iWbwUlNPlOXsNHWbuwMbnU='; style-src 'unsafe-inline'; worker-src blob:; img-src blob: data:; connect-src https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NOC GPT · Ultimate Intelligence Edition</title>
 <style>
 :root{color-scheme:dark;--bg:#0e0e13;--rail:#131318;--panel:#17171f;--hover:#21212c;--line:#2a2933;--ink:#f2f0f6;--muted:#aaa7b7;--accent:#ff5475;--rose:#351b28;--good:#6adaac;--shadow:#0007}
@@ -840,7 +840,7 @@ async function submit(value,mode,depth,external){
   });
   selectedChat=id;draft='';attachmentEvidence=null;images=[];
   if(locationKey==='chat')render();
-  const scoped=state.docs.filter(d=>d.platform===activePlatform);
+  const scoped=activePlatform===legacyUnassigned?[]:state.docs.filter(d=>d.platform===activePlatform);
   const budget=depth==='instant'?2:depth==='deep'?5:4;
   const knownProviders=[...new Set([...scoped,...state.incidents.filter(d=>d.platform===activePlatform)].map(d=>d.provider).filter(Boolean))];
   const filter={platform:activePlatform,knownProviders,strictProvider:true};
@@ -1015,57 +1015,75 @@ function legacyPlatform(d){
  };
  const byId=/^RB-AVIATOR(?:-|$)/.test(id)?'Aviator':/^RB-SETANTA[-_]?SPORTS(?:-|$)/.test(id)?'Setanta Sports':/^RB-SETANTA[-_]?BET(?:-|$)|^RB-SETANTA-(?:RDS|PAYMENTS)(?:-|$)/.test(id)?'SetantaBet':'';
  const byField=classify(d.platform),byTitle=classify(d.title);
- if(byId&&byField&&byId!==byField)return '';
- return byId||byField||byTitle;
+ // Explicit product IDs and titles take precedence over legacy default platform labels.
+ if(byId)return byId;
+ if(byTitle)return byTitle;
+ if(/^RB-COMPANY-/.test(id))return '';
+ return byField;
 }
+const legacyUnassigned='Unassigned Runbooks';
 async function legacyPrepare(raw){
  if(!Array.isArray(raw)||!raw.length||raw.length>limits.records)fail('V9.7 Runbook JSON-ის მასივი არასწორია','Invalid V9.7 Runbook array');
- const items=[],errors=[],seen=new Set();
+ const items=[],errors=[],warnings=[],seen=new Set();
  for(const [i,d] of raw.entries()){
   const label=clean(redact(d?.id||'#'+(i+1)),100);
   if(!d||typeof d.id!=='string'||typeof d.title!=='string'||typeof d.content!=='string'||!d.content.trim()){errors.push(label+' · invalid record or empty content');continue;}
-  const scope=legacyPlatform(d), id=redact(d.id.trim().toUpperCase());
-  if(!scope||!id||id.length>100||seen.has(id)){errors.push(label+' · unknown/conflicting platform or duplicate ID');continue;}
+  const scope=legacyPlatform(d)||legacyUnassigned, id=redact(d.id.trim().toUpperCase());
+  if(!id||id.length>100||seen.has(id)){errors.push(label+' · invalid or duplicate ID');continue;}
+  if(scope===legacyUnassigned)warnings.push(label+' · platform needs review');
+  else if(String(d.platform||'').replace(/[\s_-]/g,'').toLowerCase()!==scope.replace(/[\s_-]/g,'').toLowerCase())warnings.push(label+' · platform corrected from legacy metadata: '+scope);
   if(d.content.length>limits.docText){errors.push(label+' · document size '+d.content.length+' > '+limits.docText);continue;}
-  if(d.title.length>200||String(d.service||'').length>80||String(d.version||'1').length>10){errors.push(label+' · metadata exceeds limits');continue;}
+  if(d.title.length>200||String(d.service||'').length>80||String(d.version||'1').length>10)warnings.push(label+' · display metadata shortened; original metadata appended to body');
   const meta={service:clean(redact(d.service||''),80),provider:clean(redact(d.provider||''),80),direction:['deposit','withdrawal'].includes(d.direction)?d.direction:'',alert:clean(redact(d.alert||''),150)};
   try{
-   const item=await makeDoc(scope,d.title,d.content,meta,id,String(d.version||'1'));
+   const extra=[];if(d.title.length>200)extra.push('Original title: '+d.title);if(String(d.service||'').length>80)extra.push('Original service: '+d.service);if(String(d.version||'1').length>10)extra.push('Original version: '+d.version);
+   const body=d.content+(extra.length?'\n\n'+extra.join('\n'):'');
+   const item=await makeDoc(scope,d.title,body,meta,id,clean(redact(d.version||'1'),10));
    if(typeof d.updated_at==='string'&&d.updated_at.length<=40&&Number.isFinite(Date.parse(d.updated_at)))item.updated=d.updated_at;
    items.push(item);seen.add(id);
   }catch(error){errors.push(label+' · '+clean(error.message,200));}
  }
- return {items,errors,total:raw.length};
+ return {items,errors,warnings,total:raw.length};
 }
-function legacyMerge(s,items){
- let added=0,duplicates=0,conflicts=0;
+function legacyMerge(s,items,repair=false){
+ let added=0,duplicates=0,conflicts=0,corrected=0;
  for(const item of items){
   const same=s.docs.find(d=>d.id===item.id);
-  if(same){if(same.platform===item.platform&&same.hash===item.hash)duplicates++;else conflicts++;continue;}
-  if(s.docs.some(d=>d.platform===item.platform&&d.hash===item.hash)){duplicates++;continue;}
+  if(same){if(same.platform===item.platform&&same.hash===item.hash)duplicates++;else if(repair&&same.hash===item.hash&&same.platform!==item.platform){if(s.platforms&&!s.platforms.includes(item.platform))s.platforms.push(item.platform);same.platform=item.platform;corrected++;}else conflicts++;continue;}
+  // Different legacy IDs represent distinct source records, even with identical body text.
+  if(s.platforms&&!s.platforms.includes(item.platform))s.platforms.push(item.platform);
   s.docs.push(item);added++;
  }
- return {added,duplicates,conflicts};
+ return {added,duplicates,conflicts,corrected};
 }
 async function legacyPreview(raw){
  const result=await legacyPrepare(raw);
- const count=defaults.map(p=>p+' · '+result.items.filter(d=>d.platform===p).length).join(' / ');
+ const count=[...new Set(result.items.map(d=>d.platform))].map(p=>p+' · '+result.items.filter(d=>d.platform===p).length).join(' / ');
+ const assignments=result.items.filter(d=>d.platform===legacyUnassigned).map(d=>{const old=state.docs.find(x=>x.id===d.id);const select=choose([legacyUnassigned,...defaults],old&&defaults.includes(old.platform)?old.platform:legacyUnassigned,'Platform');return {d,select,control:field(d.id+' / '+d.title,select)};});
+ const [repair,repairBox]=check(tr('არსებული Runbook-ის პლატფორმის გასწორება მხოლოდ იდენტური შიგთავსის შემთხვევაში','Correct existing platform only when document content is identical'),false);
+ const details=result.items.map(d=>{const old=state.docs.find(x=>x.id===d.id);return d.id+' · '+d.platform+' · '+(!old?'NEW':old.hash===d.hash&&old.platform===d.platform?'PRESENT':'EXISTING ID / retained');});
  const preview=legacyMerge({docs:state.docs.slice()},result.items);
- modal(tr('V9.7 Runbook-ების გადატანა','Migrate V9.7 Runbooks'),[
+ modal(tr('Runbook-ების იმპორტი','Import Runbooks'),[
  node('p',{},tr('წყარო','Source')+' · '+result.total+' / '+tr('მზადაა','Ready')+' · '+result.items.length),node('p',{},count),
  node('p',{},tr('ახალი','New')+' '+preview.added+' · '+tr('დუბლიკატი','Duplicate')+' '+preview.duplicates+' · '+tr('კონფლიქტი','Conflict')+' '+preview.conflicts+' · '+tr('გამოტოვებული','Skipped')+' '+result.errors.length),
  node('p',{class:'muted'},tr('მხოლოდ ადგილობრივი იმპორტი. ძველი საცავი არ წაიშლება. არსებული ID-ები არ გადაიწერება.','Local import only. Old storage is retained. Existing IDs are not overwritten.')),
- result.errors.length?node('pre',{},result.errors.join('\n')):null].filter(Boolean),tr('გადატანა','Migrate'),async()=>{
-  let report;await commit(s=>{report=legacyMerge(s,result.items);});
-  render();notice(tr('სულ ყველა პლატფორმაზე','Total across platforms')+' '+state.docs.length+' · '+tr('დამატებულია','Added')+' '+report.added+' · '+tr('დუბლიკატი','Duplicate')+' '+report.duplicates+' · '+tr('კონფლიქტი','Conflict')+' '+report.conflicts+' · '+tr('გამოტოვებული','Skipped')+' '+result.errors.length);
+ assignments.length?node('p',{},tr('დაუდგენელი პლატფორმები: აირჩიეთ სწორი პლატფორმა ან დატოვეთ იზოლირებულ არქივში.','Unknown platforms: choose the correct platform or retain in an isolated archive.')):null,
+ ...assignments.map(x=>x.control),repair,
+ node('details',{},node('summary',{},tr('ყველა წყაროს ID და სტატუსი','All source IDs and status')),node('pre',{},details.join('\n'))),
+ result.warnings.length?node('pre',{},result.warnings.join('\n')):null,
+ result.errors.length?node('pre',{},result.errors.join('\n')):null].filter(Boolean),tr('იმპორტი','Import'),async()=>{
+  for(const {d,select} of assignments)d.platform=select.value;
+  let report;await commit(s=>{report=legacyMerge(s,result.items,repairBox.checked);});
+  const present=result.items.filter(d=>state.docs.some(x=>x.id===d.id)).length;
+  render();notice(tr('Backup ID-ები საცავში','Backup IDs present')+' '+present+'/'+result.total+' · '+tr('გასწორებული','Corrected')+' '+report.corrected+' · '+tr('სულ ყველა პლატფორმაზე','Total across platforms')+' '+state.docs.length+' · '+tr('დამატებულია','Added')+' '+report.added+' · '+tr('დუბლიკატი','Duplicate')+' '+report.duplicates+' · '+tr('კონფლიქტი','Conflict')+' '+report.conflicts+' · '+tr('გამოტოვებული','Skipped')+' '+result.errors.length);
  });
 }
 function legacyControls(){
  const file=node('input',{type:'file',accept:'.json',hidden:true});
  file.addEventListener('change',guard(async()=>{const f=file.files[0];file.value='';if(!f)return;if(f.size>limits.backup)fail('ფაილი ზედმეტად დიდია','Backup too large');await legacyPreview(JSON.parse(await f.text()));}));
- return card(node('h3',{},tr('V9.7 ცოდნის ბაზის გადატანა','V9.7 knowledge migration')),
- node('p',{class:'muted'},tr('იმავე GitHub Pages მისამართზე ძველი საცავიდან გადაიტანეთ ყველა პლატფორმის Runbook. სხვა მისამართზე გამოიყენეთ V9.7 JSON Backup.','Import all platforms from the old storage on the same GitHub Pages origin, or use a V9.7 JSON backup.')),
- row(btn(tr('V9.7-დან გადატანა','Migrate from V9.7'),guard(async()=>{const raw=localStorage.getItem('noc_ai_engineer_kb_v2');if(!raw)fail('ძველი საცავი ვერ მოიძებნა. გამოიყენეთ JSON Backup.','Old storage not found. Use JSON backup.');await legacyPreview(JSON.parse(raw));}),'primary'),btn(tr('V9.7 JSON Backup-ის იმპორტი','Import V9.7 JSON backup'),()=>file.click()),file));
+ return card(node('h3',{},tr('Runbook-ების იმპორტი','Runbook import')),
+ node('p',{class:'muted'},tr('აირჩიეთ Runbook-ების JSON სარეზერვო ფაილი. მონაცემები ინახება ადგილობრივად.','Choose a Runbook JSON backup. Data stays local.')),
+ row(btn(tr('JSON Backup-ის იმპორტი','Import JSON backup'),()=>file.click(),'primary'),file));
 }
 
 function runbookView(workspace){
