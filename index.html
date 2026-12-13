@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-x8NCm6K/1JaRyCKA2xMZUrfFa9CmNH3/At+8MXnXNOE='; style-src 'unsafe-inline'; worker-src blob:; img-src blob: data:; connect-src https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'">
-<title>NOC GPT · Autonomous Investigation V2.5 RC1</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zUClMiqTF3YXK0Lne5SijBGowIY+pbiF8TjGcX+Wc80='; style-src 'unsafe-inline'; worker-src blob:; img-src blob: data:; connect-src https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>NOC GPT · Autonomous Investigation V2.5.1 Hotfix</title>
 <style>
 :root{color-scheme:dark;--bg:#0e0e13;--rail:#131318;--panel:#17171f;--hover:#21212c;--line:#2a2933;--ink:#f2f0f6;--muted:#aaa7b7;--accent:#ff5475;--rose:#351b28;--good:#6adaac;--shadow:#0007}
 :root[data-theme="light"]{color-scheme:light;--bg:#f9f7fa;--rail:#f0edf2;--panel:#fff;--hover:#f3edf4;--line:#ded8e2;--ink:#251b29;--muted:#61566b;--accent:#a82148;--rose:#f7dce7;--good:#216a51;--shadow:#280e2520}
@@ -491,7 +491,7 @@ async function generation(provider,model,job,signal) {
   if (!canSend(provider,job.category)) throw new ProviderError('provider unauthorized');
   const data = {...job.data};
   if (!options[provider].knowledge) delete data.runbooks;
-  if (!options[provider].evidence) delete data.evidence;
+  if (!options[provider].evidence) {delete data.evidence;delete data.coverage;delete data.draft;}
   if(!options[provider].evidence||!options[provider].knowledge)delete data.conversation;
   const prompt = JSON.stringify(data);
   let result, answer;
@@ -924,7 +924,39 @@ function incidentLocalDraft(task,result,sources){
  lines.push(tr('გამომწვევი მიზეზი, მომხმარებელზე ფაქტობრივი გავლენა და ტექნიკური აღდგენა ამ მონაცემებით დამოუკიდებლად დადასტურებული არ არის.','Root cause, actual customer impact and technical recovery are not independently verified by this evidence.'));
  return lines.join('\n\n');
 }
-function draftNumbersSupported(answer,context){const normalize=n=>String(Number(n.replace(',','.')));const tokens=t=>[...String(t).matchAll(/(?<![\p{L}\p{N}])[-+]?\d+(?:[.,]\d+)?(?![\p{L}\p{N}])/gu)].map(x=>normalize(x[0]));const allowed=new Set(tokens(context));return tokens(answer.replace(/\[[RHE]\d+\]/g,'')).every(n=>allowed.has(n));}
+function unsupportedNumbers(answer,context){
+ const tokens=t=>[...String(t).matchAll(/(?<![\p{L}\p{N}])[-+]?\d+(?:[.,]\d+)?(?:[eE][-+]?\d+)?(?![\p{L}\p{N}])/gu)].map(x=>String(Number(x[0].replace(',','.'))));
+ const allowed=new Set(tokens(context));
+ const body=String(answer).replace(/^\s*\d+[.)]\s+/gm,'').replace(/\[[RHE]\d+\]/g,'');
+ return [...new Set(tokens(body).filter(n=>!allowed.has(n)))];
+}
+function draftNumbersSupported(answer,context){return !unsupportedNumbers(answer,context).length;}
+function deterministicMetricReport(sources,lang){
+ const ka=lang!=='English', t=(a,b)=>ka?a:b, lines=[];
+ for(const src of sources){
+  if(!src.label.startsWith('Tool execute_panel_query ·'))continue;
+  let d;try{d=JSON.parse(src.text);}catch{continue;}
+  if(d.httpStatus!==200)continue;
+  const id=' ['+src.id+']', num=v=>typeof v==='number'&&Number.isFinite(v)?String(v):null;
+  const header=String(d.uid||'')+' / Panel '+String(d.panel??'?')+' / '+String(d.ref||'')+id;
+  const rows=[];
+  for(const item of (Array.isArray(d.series)?d.series:[])){
+   const st=item.stats;if(!st||!Number.isFinite(st.count)||st.count<=0)continue;
+   const vals=[['Last',num(Array.isArray(item.last)?item.last[1]:null)],['Min',num(st.min)],['Max',num(st.max)],['Samples',num(st.count)]].filter(x=>x[1]!==null);
+   const label=typeof item.label==='string'?item.label:JSON.stringify(item.label??'');
+   rows.push((label?redact(label,160)+' · ':'')+vals.map(x=>x.join(': ')).join(' · '));
+  }
+  const range=Number.isFinite(d.from)&&Number.isFinite(d.to)?new Date(d.from).toISOString()+' → '+new Date(d.to).toISOString():'';
+  lines.push(header+(range?'\n'+range:'')+(d.unit?' · '+String(d.unit):'')+'\n'+(rows.length?rows.join('\n'):t('რიცხვითი სერია არ დაბრუნებულა; წყარო იხილეთ მტკიცებულებებში.','No numeric series returned; inspect source.'))+(d.partial||d.hasPanelTransformations?'\n'+t('ნაწილობრივი ან დაუმუშავებელი პანელის შედეგი.','Partial or untransformed panel result.'):'') );
+ }
+ return lines.length?t('Grafana — პირდაპირი Query შედეგები','Grafana — direct query results')+'\n\n'+lines.join('\n\n'):'';
+}
+function cleanInvestigationFallback(sources,lang,coverage=[]){
+ const ka=lang!=='English',t=(a,b)=>ka?a:b;
+ const report=deterministicMetricReport(sources,lang);
+ const errors=sources.filter(x=>/^Tool .* error ·/.test(x.label)).map(x=>'['+x.id+'] '+x.label);
+ return [report||t('დადასტურებული რიცხვითი მეტრიკები არ არის.','No verified numeric metrics.'),t('AI-ის დასკვნა ვერ დადასტურდა. გამომწვევი მიზეზი, გავლენა და აღდგენა უცნობია.','AI conclusion was not verified. Root cause, impact and recovery are unknown.'),errors.length?t('წარუმატებელი მოთხოვნები: ','Failed requests: ')+errors.join('; '):'',coverageReport(coverage,lang)].filter(Boolean).join('\n\n');
+}
 
 // V2.4: bounded Gemini function calling, using only existing authorized Bridge operations.
 function agentTools(){
@@ -1093,16 +1125,30 @@ async function submit(value,mode,depth,external){
     job.data.runbooks=sources.filter(x=>x.id.startsWith('R'));job.data.evidence=sources.filter(x=>!x.id.startsWith('R'));if(generated.coverage)job.data.coverage=generated.coverage;
     trace.push('Evidence refreshed · '+job.data.evidence.length+' operational / '+job.data.runbooks.length+' runbook');
     const sentContext=[text,...sources.filter(x=>x.id.startsWith('R')?options[generated.provider].knowledge:options[generated.provider].evidence).map(x=>x.text+' '+x.label)].join(' ');
-    const accepted=!(isLive||task==='investigate')||draftNumbersSupported(generated.answer,sentContext);
+    let accepted=!(isLive||task==='investigate')||draftNumbersSupported(generated.answer,sentContext);
+    if(!accepted&&!screenshot.length){
+     trace.push('Draft validation failed · '+unsupportedNumbers(generated.answer,sentContext).length+' numeric token(s)');
+     const candidates=[generated.provider,...(options.collaborate?[generated.provider==='gemini'?'groq':'gemini']:[])];
+     for(const provider of candidates){
+      if(!canSend(provider,'text')||!options[provider].model||!options[provider].evidence||(job.data.runbooks.length&&!options[provider].knowledge))continue;
+      try{
+       const repaired=await generation(provider,options[provider].model,{...job,data:{...job.data,conversation:[],task:'Rewrite investigation from authorized sources only. No numbered lists. Copy exact metric values and units, no rounding or new numbers. Do not infer health from a single metric. Cite sources. If unsupported, state unknown. Do not reproduce runbook excerpts.'}},controller.signal);
+       const context=[text,...sources.filter(x=>x.id.startsWith('R')?options[provider].knowledge:options[provider].evidence).map(x=>x.text+' '+x.label)].join(' ');
+       if(draftNumbersSupported(repaired,context)){generated.answer=repaired+coverageReport(generated.coverage||[],job.data.language);generated.provider=provider;generated.model=options[provider].model;accepted=true;trace.push('Draft repair OK · '+provider);break;}
+       trace.push('Draft repair rejected · '+provider);
+      }catch(e){assertActive(controller.signal);trace.push('Draft repair unavailable · '+provider+' · '+(e.code||'error'));if(e.code==='safety stop')break;}
+     }
+    }
     if(useAgent&&task==='investigate'&&!sources.some(x=>x.label.startsWith('Tool ')))trace.push('No live tool results recorded; analysis is not live verification');
-    if(accepted){answer=isLive&&task!=='jira'?answer+'\n\n'+tr('AI-ის ანალიტიკური მონახაზი (გადაამოწმეთ წყაროებთან)','AI analytical draft (verify against sources)')+'\n'+generated.answer:generated.answer;}else {trace.push(tr('AI მონახაზი არ გამოიყენება: დაუდასტურებელი რიცხვი','AI draft rejected: unsupported numeric token'));if(generated.coverage)answer+=coverageReport(generated.coverage,job.data.language);} 
+    if(accepted){answer=isLive&&task!=='jira'?answer+'\n\n'+tr('AI-ის ანალიტიკური მონახაზი (გადაამოწმეთ წყაროებთან)','AI analytical draft (verify against sources)')+'\n'+generated.answer:generated.answer;}else {trace.push(tr('AI მონახაზი არ გამოიყენება: დაუდასტურებელი რიცხვი','AI draft rejected: unsupported numeric token'));answer=task==='investigate'?cleanInvestigationFallback(sources,job.data.language,generated.coverage||[]):answer;} 
+    if(accepted&&task==='investigate'){const direct=deterministicMetricReport(sources,job.data.language);if(direct)answer=direct+'\n\n'+answer;}
     meta=accepted?providerTitle(generated.provider)+' · '+generated.model+' · '+tr('AI-ის მონახაზი','AI draft'):word('local');
     const second=generated.provider==='gemini'?'groq':'gemini';
     if(accepted&&depth==='deep'&&options.collaborate&&canSend(second,'text')&&
      (options[second].knowledge||!job.data.runbooks.length)&&(options[second].evidence||!job.data.evidence.length)&&options[second].knowledge&&options[second].evidence&&!screenshot.length&&options[second].model){
      try{
       const review=await generation(second,options[second].model,{...job,data:{...job.data,task:'Review draft against supplied source IDs; distinguish partial excerpts from missing data; do not add facts or new numeric values',draft:isLive?generated.answer:answer}},controller.signal);
-      if(!(isLive||task==='investigate')||draftNumbersSupported(review,sentContext)){if(task==='jira'&&isLive){trace.push(clean(redact(tr('AI გადახედვა (შენიშვნა): ','AI review (note): ')+review),450));}else answer+='\n\n'+tr('დამოუკიდებელი AI-გადახედვა','Independent AI review')+' · '+providerTitle(second)+' / '+options[second].model+'\n'+review;}else trace.push('Review rejected: unsupported numeric token');
+      if(!(isLive||task==='investigate')||draftNumbersSupported(review,[text,...sources.filter(x=>x.id.startsWith('R')?options[second].knowledge:options[second].evidence).map(x=>x.text+' '+x.label)].join(' '))){if(task==='jira'&&isLive){trace.push(clean(redact(tr('AI გადახედვა (შენიშვნა): ','AI review (note): ')+review),450));}else answer+='\n\n'+tr('დამოუკიდებელი AI-გადახედვა','Independent AI review')+' · '+providerTitle(second)+' / '+options[second].model+'\n'+review;}else trace.push('Review rejected: unsupported numeric token');
       trace.push(providerTitle(second)+' · '+tr('დამოუკიდებელი გადახედვა','Independent review'));
      }catch(error){trace.push(providerTitle(second)+' · '+(error.code||'review unavailable'));}
     }
@@ -1112,7 +1158,7 @@ async function submit(value,mode,depth,external){
  }catch(error){
   if(error.code==='cancelled'||controller.signal.aborted)answer=tr('გენერაცია შეჩერებულია.','Generation stopped.');
   else if(error.code==='safety stop')answer=tr('პროვაიდერმა შეწყვიტა პასუხი. მოთხოვნა სხვაგან არ გადაგზავნილა.','The provider stopped the request. It was not sent to another provider.');
-  else answer=(answer?answer+'\n\n':'')+tr('დამუშავება ვერ დასრულდა','Could not complete the request')+' · '+(error.code||clean(error.message,220))+(error.diagnostic?' · '+error.diagnostic:'');
+  else answer=((task==='investigate'&&sources.some(x=>x.label.startsWith('Tool ')))?cleanInvestigationFallback(sources,options.lang==='en'?'English':'Georgian')+'\n\n':(answer?answer+'\n\n':''))+tr('დამუშავება ვერ დასრულდა','Could not complete the request')+' · '+(error.code||clean(error.message,220))+(error.diagnostic?' · '+error.diagnostic:'');
   meta=word('local');
  }finally{
   for(const image of screenshot)URL.revokeObjectURL(image.url);
