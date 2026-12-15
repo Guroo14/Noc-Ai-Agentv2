@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Xp6UNbLpLVylTx8TzCLPKdErxbITrWt/IJpcOAfGSjU=' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src 'self' blob:; font-src 'self' blob:; img-src blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'">
-<title>NOC GPT V4.0.3 · Unified Intelligence Edition</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-EZDzXEmFdUizlurITrqRLSDmhhmFZ1OchjPQzXFaqZA=' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src 'self' blob:; font-src 'self' blob:; img-src blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>NOC GPT V4.1 · Autonomous Investigation</title>
 <style>
 :root{color-scheme:dark;--bg:#0e0e13;--rail:#131318;--panel:#17171f;--hover:#21212c;--line:#2a2933;--ink:#f2f0f6;--muted:#aaa7b7;--accent:#ff5475;--rose:#351b28;--good:#6adaac;--shadow:#0007}
 :root[data-theme="light"]{color-scheme:light;--bg:#f9f7fa;--rail:#f0edf2;--panel:#fff;--hover:#f3edf4;--line:#ded8e2;--ink:#251b29;--muted:#61566b;--accent:#a82148;--rose:#f7dce7;--good:#216a51;--shadow:#280e2520}
@@ -20,7 +20,7 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 <body>
 <div class="app" id="app">
 <aside id="sidebar" aria-label="NOC GPT">
-<div class="brand"><span class="mark" aria-hidden="true">◈</span><div><strong>NOC GPT</strong><small>V4.0.3 UNIFIED INTELLIGENCE</small></div></div>
+<div class="brand"><span class="mark" aria-hidden="true">◈</span><div><strong>NOC GPT</strong><small>V4.1 AUTONOMOUS INVESTIGATION</small></div></div>
 <button class="primary" id="newChat"></button>
 <nav class="nav" id="nav"></nav>
 <div class="history"><input id="chatSearch" type="search"><div id="history"></div></div>
@@ -380,10 +380,11 @@ function resolveTask(value,hasImages,mode) {
   if (mode !== 'auto') return mode;
   if (/^(?:calculate\s+|გამოთვალე\s+)?[\d.()+*/%^\s-]+$/i.test(value.trim())) return 'calculate';
   if (/^\s*(?:polish|rewrite|გაასწორე|გაალამაზე)\b|^\s*გაასწორე/u.test(value)) return 'polish';
-  if (/jira/i.test(value)) return 'jira';
+  if (/jira|ჯირა/i.test(value)&&/investigat|incident|grafana|pagerduty|sda|გამოიკვლი|კვლევ|ინციდენტ|რეგისტრაცი/i.test(value)) return 'investigate';
+  if (/jira|ჯირა/i.test(value)) return 'jira';
   if (/handover|გადაბარება/i.test(value)) return 'handover';
   if (/runbook|ინსტრუქცია|პროცედურა/i.test(value)) return 'runbooks';
-  if (/incident|root cause|alert|kafka|grafana|loki|rds|redis|deposit|withdraw|sda|cpu|memory|pagerduty|latency|lag|logs?|ინციდენტ|ალერტ|გამომწვევ|დეპოზიტ|გატან|მეტრიკ|შეცდომ/i.test(value)) return 'investigate';
+  if (/incident|root cause|alert|kafka|grafana|loki|rds|redis|deposit|withdraw|sda|registration|cpu|memory|pagerduty|latency|lag|logs?|რეგისტრაცი|ინციდენტ|ალერტ|გამომწვევ|დეპოზიტ|გატან|მეტრიკ|შეცდომ/i.test(value)) return 'investigate';
   return 'chat';
 }
 function calculate(text) {
@@ -979,24 +980,65 @@ const liveConcepts=[
 ];
 function livePlan(text){
  const query=text.normalize('NFKC'),direct=query.match(/(?:UID\s*[:=]?\s*|\bDashboard\s+)([a-zA-Z0-9_-]{6,80})\b/i),panelIds=[...query.matchAll(/(?:panel|პანელ(?:ი|ები)?)[\s:#]*(\d{1,7})/gi)].map(x=>Number(x[1]));
- const exactTargets=[...query.matchAll(/(?:panel|პანელ(?:ი|ები)?)[\s:#]*(\d{1,8})\s*\/\s*([A-Za-z0-9_-]{1,20})/gi)].map(x=>({panel:Number(x[1]),ref:x[2].toUpperCase()}));
- const timeMatch=query.match(/(\d{1,3})\s*(?:minutes?|min\b|წუთ)/i);const minutes=timeMatch?Math.max(1,Math.min(180,Number(timeMatch[1]))):60;
+ const exactTargets=[...query.matchAll(/(?:panel|პანელ(?:ი|ები)?)[\s:#]*(\d{1,8})\s*\/\s*([A-Za-z0-9_]{1,20}(?:-[A-Za-z0-9_]+)*)/gi)].map(x=>({panel:Number(x[1]),ref:x[2].toUpperCase()}));
+ const timeMatch=query.match(/(\d{1,3})\s*(minutes?|min\b|წუთ|hours?|hrs?\b|საათ)/i);const minutes=timeMatch?Math.max(1,Math.min(180,Number(timeMatch[1])*(/hour|hr|საათ/i.test(timeMatch[2])?60:1))):60;
  const items=liveConcepts.filter(x=>x.re.test(query));if(!items.length&&/full|სრული|მდგომარეობ|health|status/i.test(query))items.push(...liveConcepts.slice(0,2),liveConcepts[3],liveConcepts[4]);
  const words=query.match(/[A-Za-z][A-Za-z0-9_-]{3,}/g)||[];const uid=direct&&/\d|[-_]/.test(direct[1])?direct[1]:'';
  return {items:items.length?items:[{q:words.filter(w=>!/^(check|show|inspect|last|dashboard|grafana|investigate|minutes|metric)$/i.test(w)).slice(0,3).join(' '),match:/.+/}],uid,panelIds,exactTargets,minutes};
 }
+// V4.1: incident-aware discovery and deterministic Jira wording. Titles are discovery hints, not proof of semantics.
+function v41IncidentPlan(items,scope){
+ const text=items.map(i=>i.title).join(' '), plans=[];
+ if(scope==='SetantaBet'&&/\bsda\b|registration|რეგისტრაცი/i.test(text)){
+  plans.push({q:'Compliance',match:/sda|registrat|რეგისტრაცი/i}, {q:'Registration',match:/registrat|sign.?up|otp|sda|verification/i}, {q:'Third Party',match:/sda/i});
+ }
+ for(const c of liveConcepts)if(c.re.test(text)&&!plans.some(p=>p.q===c.q))plans.push(c);
+ return plans.slice(0,3);
+}
+function v41Role(title){
+ const t=String(title).normalize('NFKC');
+ if(/\b(?:registration|registrations|sign.?ups?)\b/i.test(t)&&/\b(?:success(?:ful|es)?|completed|completion|approved)\b/i.test(t)&&!/otp|dispatch|verification|veriff|sda|fail|error|reject|attempt|conversion|funnel/i.test(t))return 'registration-success';
+ if(/\bsda\b/i.test(t)&&/error|fail|timeout/i.test(t))return 'sda-error';
+ return 'context';
+}
+function v41Rank(entry){return {'registration-success':0,'sda-error':1,context:2}[v41Role(entry.panel.title)];}
+function v41MetricObservation(p,t,data){
+ const role=v41Role(p.title), single=data.series?.length===1?data.series[0]:null;
+ // Raw/partial/multi-target panels cannot support a business-continuity assertion from title alone.
+ const clear=Boolean(single?.length&&!data.truncated&&!data.hasPanelTransformations&&!data.snapshotOnly&&(p.targets||[]).length===1&&!t.sql&&!t.redis);
+ const positive=clear&&single.some(point=>Number.isFinite(point[0])&&point[1]>0);
+ return {role,positive,clear,title:p.title,uid:data.uid,panel:data.panel,ref:data.ref};
+}
+function v41JiraReport(sources){
+ const es=sources.filter(s=>s.id.startsWith('E'));
+ const incident=es.find(s=>s.label.startsWith('PagerDuty '));
+ const metrics=es.filter(s=>s.label.startsWith('Grafana '));
+ const gaps=es.find(s=>s.label==='Live investigation coverage');
+ const notes=es.find(s=>s.label==='Business continuity checks');
+ let incidentText=incident?.text||'';try{const rows=JSON.parse(incidentText.slice(incidentText.indexOf('\n')+1));if(Array.isArray(rows)&&rows.length)incidentText=rows.map(i=>[i.title,i.service,'Status: '+i.status,'Started (UTC): '+i.created,'PagerDuty ID: '+i.id].join(' · ')).join('\n');}catch{}
+ return ['Jira comment draft — read-only investigation; review before posting.',
+ incident?'Incident / status ['+incident.id+']\n'+incidentText:'Incident identity/status not verified.',
+ notes?'Business continuity ['+notes.id+']\n'+notes.text:'Business continuity has not been verified.',
+ ...metrics.map(s=>'Observed telemetry ['+s.id+'] '+s.label+'\n'+s.text),
+ gaps?'Coverage / limitations ['+gaps.id+']\n'+gaps.text:'Coverage incomplete.',
+ 'Root cause, overall customer impact and technical recovery remain unconfirmed. Continue checking the incident-specific error metric and an explicitly identified successful business-operation metric over the same window.'].join('\n\n');
+}
 async function collectV4Live(text,scope,depth,signal,trace){
- const found=[],gaps=[],candidates=[];let calls=0,attempts=0,verified=0;const limit=depth==='deep'?12:depth==='instant'?4:8,maxMetrics=depth==='deep'?5:depth==='instant'?1:3;
+ const found=[],gaps=[],candidates=[],incidents=[],observations=[];let calls=0,attempts=0,verified=0,autoIncident=false;const limit=depth==='deep'?14:depth==='instant'?4:8,maxMetrics=depth==='deep'?4:depth==='instant'?1:3;
  const deadline=AbortSignal.any([signal,AbortSignal.timeout(60000)]);const plan=livePlan(text);
  async function call(action,connection,params){if(calls>=limit)return null;calls++;deadline.throwIfAborted();try{const x=await bridgeCall(action,scope,connection,params,deadline);trace.push('Live '+action+' · '+connection+' · OK');return x;}catch(err){signal.throwIfAborted();const m=clean(redact(err.message),180);trace.push('Live '+action+' · '+m);gaps.push(action+' · '+m);return null;}}
  try{
  const connections=await call('connections','',{});if(!connections?.length){trace.push('Local investigation · '+calls+' tool operations / 0 metric attempts');return [{label:'Live investigation coverage',text:'No approved connection returned. No metric verified. '+clean(gaps.join('\n'),1000)}];}
  if(/pagerduty|incident|alert|ინციდენტ|ალერტ|full|სრული|მდგომარეობ|health/i.test(text)){
- for(const c of connections.filter(x=>x.type==='pagerduty').slice(0,1)){const result=await call('incidents',c.id,{status:'active',since:blankTime(168),until:time()});if(result)found.push({label:'PagerDuty '+c.id,text:'Active-status query, last seven days; not proof of platform health. More: '+result.more+'\n'+clean(JSON.stringify(result.items),2400)});}
+ for(const c of connections.filter(x=>x.type==='pagerduty').slice(0,1)){const result=await call('incidents',c.id,{status:'active',since:blankTime(168),until:time()});if(result){const list=Array.isArray(result.items)?result.items:[];const requested=text.match(/\bQ[A-Z0-9]{10,20}\b/i)?.[0];const selected=requested?list.filter(i=>i.id===requested):list;incidents.push(...selected);if(requested&&!selected.length)gaps.push('Requested incident not found in active-status query: '+requested);found.push({label:'PagerDuty '+c.id,text:'Active-status query, last seven days; not proof of platform health. More: '+result.more+'\n'+clean(JSON.stringify(selected),2400)});}}
  }
+ const incidentRequested=/\bQ[A-Z0-9]{10,20}\b/i.test(text);
+ autoIncident=!plan.uid&&(incidents.length>0||incidentRequested);
+ const incidentPlans=autoIncident?v41IncidentPlan(incidents,scope):[];
+ if(autoIncident){trace.push('Incident-aware selection · '+incidentPlans.map(p=>p.q).join(' / '));if(!incidentPlans.length)gaps.push('No recognized incident metric profile; no unrelated dashboard assumed relevant.');if(incidents.length>1)gaps.push('Multiple active incidents; shared telemetry is not attributed to individual incidents.');}
  const seen=new Set();
  for(const c of connections.filter(x=>x.type==='grafana').slice(0,2)){
-  const plans=plan.uid?[{q:'',match:/.+/}]:plan.items.slice(0,3);
+  const plans=plan.uid?[{q:'',match:/.+/}]:autoIncident?incidentPlans:plan.items.slice(0,3);
   for(const item of plans){if(calls>=limit-1||candidates.length&&calls>=limit-Math.min(maxMetrics,candidates.length))break;
    const dashboards=plan.uid?[{uid:plan.uid,title:plan.uid}]:item.q?await call('dashboards',c.id,{q:item.q}):[];
    for(const d of (dashboards||[]).slice(0,2)){if(calls>=limit-1||candidates.length&&calls>=limit-Math.min(maxMetrics,candidates.length))break;const key=c.id+'|'+d.uid;if(seen.has(key))continue;seen.add(key);
@@ -1007,19 +1049,21 @@ async function collectV4Live(text,scope,depth,signal,trace){
     for(const x of plan.exactTargets)if(!details.some(z=>z.panel.id===x.panel&&z.target.ref===x.ref))gaps.push(d.uid+'/'+x.panel+'/'+x.ref+': requested target missing or unsupported');
     for(const p of eligible.slice(0,10))if(Object.keys(p.variableDiagnostics||{}).length)trace.push('Variables · '+clean(JSON.stringify(p.variableDiagnostics),300));
     const denied=details.filter(x=>!x.target.approved);if(denied.length)gaps.push(d.uid+': exact approval required '+denied.slice(0,8).map(x=>x.panel.id+'/'+x.target.ref).join(', '));
-    candidates.push(...details.filter(x=>x.target.approved));if(!details.length)gaps.push(d.uid+': no supported matching target');
-    if(candidates.length>=maxMetrics||plan.uid)break;
+    if(autoIncident){for(const x of details.filter(x=>x.target.sql))gaps.push(d.uid+'/'+x.panel.id+'/'+x.target.ref+': SQL requires separate one-time approval; not executed automatically.');}
+    candidates.push(...details.filter(x=>x.target.approved&&(!autoIncident||!x.target.sql&&!x.target.redis)));if(!details.length)gaps.push(d.uid+': no supported matching target');
+    if((!autoIncident&&candidates.length>=maxMetrics)||plan.uid)break;
    }
-   if(candidates.length>=maxMetrics||plan.uid)break;
+   if((!autoIncident&&candidates.length>=maxMetrics)||plan.uid)break;
   }
  }
+ if(autoIncident)candidates.sort((a,b)=>v41Rank(a)-v41Rank(b));
  const unique=new Set();for(const entry of candidates){if(attempts>=maxMetrics||calls>=limit||found.length>=5)break;const {dashboard:d,panel:p,target:t,connection}=entry;const key=[connection,d.uid,p.id,t.ref].join('|');if(unique.has(key))continue;unique.add(key);attempts++;
  const started=Date.now();
  const data=await call('metric',connection,{uid:d.uid,panel:p.id,ref:t.ref,minutes:plan.minutes});
  if(data){
   const issue=checkV403Metric(data,d.uid,p.id,t.ref,plan.minutes,started);
   if(issue){gaps.push(d.uid+'/'+p.id+'/'+t.ref+': '+issue);trace.push('Metric rejected · '+issue);continue;}
-  verified++;trace.push('Metric verified · '+d.uid+'/'+p.id+'/'+t.ref);
+  verified++;trace.push('Metric verified · '+d.uid+'/'+p.id+'/'+t.ref);if(autoIncident)observations.push(v41MetricObservation(p,t,data));
   found.push({label:'Grafana '+connection+' · '+d.title+' · '+p.title,text:metricSummary(data)});
  }
 
@@ -1027,8 +1071,9 @@ async function collectV4Live(text,scope,depth,signal,trace){
  }catch(err){signal.throwIfAborted();gaps.push('Investigation deadline or unavailable source: '+clean(err.message,180));}
  trace.push('Local investigation · '+calls+' tool operations / '+attempts+' metric attempts');
  if(candidates.length>attempts)gaps.push('Additional approved targets not executed within the investigation budget.');
+ if(autoIncident){const success=observations.filter(o=>o.role==='registration-success'&&o.positive);const errors=observations.filter(o=>o.role==='sda-error');const lines=[];if(success.length){lines.push('Positive numeric samples were returned by a panel labelled as successful/completed registrations: '+success.map(o=>o.title+' ('+o.uid+'/'+o.panel+'/'+o.ref+')').join('; ')+'. This is a potential continuity signal, not proof of completed registration counts or overall health; confirm saved-query semantics and event timestamps.');}else lines.push('Successful registrations / ongoing customer registration flow NOT VERIFIED. Do not infer continuity from OTP, verification, payment, error-only or infrastructure metrics.');if(!errors.length)lines.push('SDA technical-error telemetry not verified; PagerDuty status is not a numerical measurement.');else lines.push('SDA error-labelled telemetry collected; inspect metric values and scope before assigning impact.');found.push({label:'Business continuity checks',text:lines.join('\n')});}
  found.push({label:'Live investigation coverage',text:'Verified metric targets: '+verified+'; metric attempts: '+attempts+'. '+(verified===0?'No verified live numeric metrics. ':'')+'Unqueried resources, root cause, impact and recovery remain unknown. '+clean(gaps.join('\n'),2200)});
- return found.slice(0,6);
+ return found.slice(0,8);
 }
 
 // Fail closed: live measurement identity, time range and finite samples must match the request.
@@ -1072,6 +1117,7 @@ async function submit(value,mode,depth,external){
   const scoped=state.docs.filter(d=>d.platform===activePlatform);
   let operational=evidence?.platform===activePlatform?[evidence,...(evidence.related||[]).slice(0,5)]:[];
   if(!operational.length&&task==='jira'){const prior=state.chats.find(c=>c.id===id&&c.platform===activePlatform)?.messages.slice(0,-1).reverse().find(m=>m.role==='assistant'&&m.sources.some(x=>x.id.startsWith('E')));if(prior)operational=prior.sources.filter(x=>x.id.startsWith('E')).slice(0,5).map(x=>({label:'Prior investigation (historical, not current) · '+x.label,text:x.text}));}
+  const wantsJira=/jira|ჯირა/i.test(text);
   const liveResearch=task==='investigate'&&!screenshot.length;
   if(liveResearch&&options.bridge){operational=await collectV4Live(text,activePlatform,depth,controller.signal,trace);}
   const budget=Math.max(0,depth==='instant'?Math.min(2,8-operational.length):Math.min(depth==='deep'?5:4,8-operational.length-2));
@@ -1086,8 +1132,10 @@ async function submit(value,mode,depth,external){
   sources=sources.slice(0,8);
   trace.push(tr('ადგილობრივი მოძიება','Local retrieval')+' · '+matches.length+' Runbook / '+historic.length+' history');
   answer=liveResearch?v403LiveReport(sources):localIntelligence(task,text,sources);
+  if(liveResearch&&wantsJira)answer+='\n\n---\n\n'+v41JiraReport(sources);
+  if(task==='jira')answer=v41JiraReport(sources.map(x=>({...x,label:x.label.replace(/^Prior investigation \(historical, not current\) · /,'')})))+'\n\nHistorical/attached evidence only; refresh live investigation before posting.';
   if(liveResearch)trace.push('Evidence gate · deterministic report; unverified AI metric drafts disabled');
-  if(external&&!liveResearch&&task!=='calculate'&&task!=='runbooks'){
+  if(external&&!liveResearch&&task!=='calculate'&&task!=='runbooks'&&task!=='jira'){
    const category=screenshot.length?'images':'text';
    const job={task,category,requiresEvidence:operational.length>0,
     images:await Promise.all(screenshot.map(async image=>({type:image.type,data:b64(new Uint8Array(await image.file.arrayBuffer()))}))),
@@ -1591,7 +1639,7 @@ function incidentView(workspace){
     return card(node('div',{class:'row spread'},node('h3',{},item.title),row(pill(statusName(item.status)),item.urgency?pill(item.urgency):null)),
      node('p',{class:'muted'},[item.id,item.service,timeText(item.created),item.resolved?timeText(item.resolved):'',formatted].filter(Boolean).join(' · ')),
      row(btn(tr('კვლევა','Investigate'),()=>incidentInvestigation(scope,snapshot.connection,item)),
-      btn(tr('დამატებითი მტკიცებულებები','Explore evidence'),()=>startWorkbench(item.id,'deep',snapshot.connection)),btn('Jira',()=>drill(tr('მოამზადე Jira-ს კომენტარი','Draft a Jira update'),'jira',evidence)),
+      btn(tr('დამატებითი მტკიცებულებები','Explore evidence'),()=>startWorkbench(item.id,'deep',snapshot.connection)),btn('Jira',()=>drill('Investigate active incident '+item.id+' and prepare Jira comment','investigate',evidence)),
       btn(tr('არქივში შენახვა','Save to memory'),guard(async()=>{
        if(!enums.status.includes(item.status))item.status='unknown';
        const id=clean('PD:'+snapshot.connection+':'+item.id,100);
