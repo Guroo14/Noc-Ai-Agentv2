@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tjU8yv2fw7Z66dR/f9dyasJC2AD656EGUNheox0EuoY=' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src 'self' blob:; font-src 'self' blob:; img-src blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src https://grafana.setanta.bet https://monitor.crash.aviator.studio">
-<title>NOC GPT V4.1.2 · Grafana Wallboard</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-DHokob/npaHLjQonn1GaHOcGGpgrTOsY+9ZQZaXqJ6Y=' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src 'self' blob:; font-src 'self' blob:; img-src blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
+<title>NOC GPT V4.2 · Intelligent Incident Wallboard</title>
 <style>
 :root{color-scheme:dark;--bg:#0e0e13;--rail:#131318;--panel:#17171f;--hover:#21212c;--line:#2a2933;--ink:#f2f0f6;--muted:#aaa7b7;--accent:#ff5475;--rose:#351b28;--good:#6adaac;--shadow:#0007}
 :root[data-theme="light"]{color-scheme:light;--bg:#f9f7fa;--rail:#f0edf2;--panel:#fff;--hover:#f3edf4;--line:#ded8e2;--ink:#251b29;--muted:#61566b;--accent:#a82148;--rose:#f7dce7;--good:#216a51;--shadow:#280e2520}
@@ -17,7 +17,7 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 @media(max-width:680px){.app,.app.fold{grid-template-columns:minmax(0,1fr)}aside{position:fixed;inset:0 auto 0 0;width:min(244px,85%);z-index:5;box-shadow:6px 0 25px var(--shadow)}.top{padding:0 8px;gap:5px}.top button,.top select{padding:6px}.top .status{display:none}.grid{grid-template-columns:1fr}.quick button{padding:9px}.quick small{display:none}.workspace{padding:18px 12px}}
 
 .wallboard-workspace{width:min(1600px,100%)}.wallboard-panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.wallboard-panels .card{min-width:0;margin:0}.wallboard-panels iframe{display:block;width:100%;height:320px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}.wallboard-panels .row{margin-bottom:8px}.wallboard-panels a{font-size:12px}.wallboard-panels h3{margin:0}.wallboard-panels .muted{font-size:12px}@media(max-width:850px){.wallboard-panels{grid-template-columns:1fr}}
-</style>
+.v42-chart{background:#181b1f;color:#e5e7eb;border:1px solid #343943;border-radius:8px;padding:12px;margin:12px 0;min-width:0}.v42-chart .muted{color:#b8c0cc}.v42-canvas{width:100%;height:auto;display:block;cursor:crosshair}.v42-tip{min-height:24px;font-size:12px;color:#b8c0cc}.v42-chart button[aria-pressed="false"]{opacity:.45}.v42-incident{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}.v42-controls{padding-top:10px}</style>
 </head>
 <body>
 <div class="app" id="app">
@@ -1651,7 +1651,7 @@ function incidentView(workspace){
          status:item.status,started:selectedDate(item.created),updated:time(),source:clean('PagerDuty '+item.id,150)});
        });
        notice(tr('შენახულია არქივში','Saved to Incident Memory'));
-      }))));
+      }))),v42IncidentCharts(scope,item));
    }),records.length?null:emptyText('ამ ხედში ინციდენტები არ არის. განაახლეთ მონაცემები.','No incidents in this view. Refresh to fetch records.'));
  };
  const connect=async()=>{
@@ -1700,50 +1700,47 @@ function sparkline(points,label){
  });
  ctx.stroke();return canvas;
 }
-// V4.1.2: isolated visualization, no bridge credentials or API writes.
-function wallboardView(workspace){
- workspace.classList.add('wallboard-workspace');
- heading(workspace,'Grafana პანელები','Grafana Wallboard',tr('ორიგინალური Grafana გრაფიკები თითოეული ჰოსტისთვის. ვიზუალური რეჟიმი დამოუკიდებელია AI კვლევისგან.','Original Grafana charts per host. Visual mode is separate from AI investigations.'));
- const origins={SetantaBet:'https://grafana.setanta.bet',Aviator:'https://monitor.crash.aviator.studio'};
- const origin=Object.hasOwn(origins,platform)?origins[platform]:null;
- if(!origin){workspace.append(card(node('p',{},tr('ამ პლატფორმისთვის Grafana მისამართი არ არის განსაზღვრული.','No Grafana origin is configured for this platform.'))));return;}
- const uid=input(platform==='SetantaBet'?'moh9w54':'',{maxlength:80,placeholder:'Dashboard UID'});
- const panels=input(platform==='SetantaBet'?'3, 4':'',{maxlength:80,placeholder:'1, 2'});
- const org=input('1',{maxlength:8,inputmode:'numeric'});
- const variable=input('',{maxlength:64,placeholder:'host / instance / processor'});
- const hosts=area('',{maxlength:1500,placeholder:tr('თითო მნიშვნელობა ცალკე ხაზზე; ცარიელი = Dashboard-ის ნაგულისხმევი არჩევანი','One value per line; blank = dashboard default selection')});
- const duration=choose(['15m','30m','1h','3h'],'15m','Time range');
- const refresh=choose([['off',tr('გამორთული','Off')],['1m','1 minute'],['5m','5 minutes']],'off','Refresh');
- const output=node('div',{class:'wallboard-panels'}), status=node('p',{class:'muted',role:'status'});
- const openLink=(url,label)=>node('a',{href:url,target:'_blank',rel:'noopener noreferrer'},label);
- function makeUrl(dashboard,panel,variableName,host,solo){
-  const url=new URL((solo?'/d-solo/':'/d/')+dashboard,origin);
-  url.searchParams.set('orgId',org.value.trim());url.searchParams.set(solo?'panelId':'viewPanel',panel);
-  url.searchParams.set('from','now-'+duration.value);url.searchParams.set('to','now');
-  url.searchParams.set('theme',options.theme==='light'?'light':'dark');
-  if(refresh.value!=='off')url.searchParams.set('refresh',refresh.value);
-  if(variableName&&host)url.searchParams.set('var-'+variableName,host);
-  return url.href;
- }
- const load=guard(()=>{
-  const dashboard=uid.value.trim(), variableName=variable.value.trim();
-  const ids=[...new Set(panels.value.split(/[,\s]+/).filter(Boolean))];
-  const values=[...new Set(hosts.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean))];
-  const groups=values.length?values:[''];
-  if(!/^[a-zA-Z0-9_-]{1,80}$/.test(dashboard)||!ids.length||ids.some(x=>!/^\d{1,8}$/.test(x)||Number(x)<1)||!/^\d{1,8}$/.test(org.value.trim())||Number(org.value)<1)fail('გადაამოწმეთ UID, Panel ID და Org ID','Check UID, panel IDs and org ID');
-  if((variableName&&!/^[a-zA-Z0-9_-]{1,64}$/.test(variableName))||(values.length&&!variableName)||values.some(x=>x.length>200||/[\x00-\x1f\x7f]/.test(x)))fail('მიუთითეთ სწორი Variable და ჰოსტის მნიშვნელობები','Enter a valid variable and host values');
-  if(ids.length*groups.length>8)fail('ერთდროულად მაქსიმუმ 8 პანელი. შეამცირეთ ჰოსტები ან პანელები.','Maximum 8 simultaneous panels. Reduce hosts or panels.');
-  output.replaceChildren();
-  for(const host of groups)for(const panel of ids){
-   const title=(host||tr('ნაგულისხმევი არჩევანი','Default selection'))+' · Panel '+panel;
-   const frame=node('iframe',{src:makeUrl(dashboard,panel,variableName,host,true),title,loading:'lazy',referrerpolicy:'no-referrer',sandbox:'allow-scripts allow-same-origin'});
-   output.append(card(node('div',{class:'row spread'},node('h3',{},title),openLink(makeUrl(dashboard,panel,variableName,host,false),tr('Grafana-ში გახსნა ↗','Open in Grafana ↗'))),frame));
-  }
-  status.textContent=tr('შექმნილია iframe-ები: ','Frames created: ')+(ids.length*groups.length)+'. '+tr('ჩატვირთვა და ჰოსტის ფილტრი ვიზუალურად გადაამოწმეთ.','Visually verify loading and host filtering.');
- });
- workspace.append(card(node('h3',{},origin),node('p',{class:'muted'},tr('ჯერ შედით Grafana-ში ცალკე ჩანართიდან. iframe საჭიროებს Grafana-ს ნებადართულ embedding-ს და მოქმედ ბრაუზერის სესიას. Token არ შეიყვანოთ URL-ში.','Sign in to Grafana in a separate tab first. Embedding requires server permission and an active browser session. Never put a token in a URL.')),openLink(origin,tr('Grafana-ს გახსნა / შესვლა ↗','Open / sign in to Grafana ↗')),
- node('div',{class:'grid'},field('Dashboard UID',uid),field('Panel IDs',panels),field('Organization ID',org),field(tr('Grafana ცვლადის სახელი (var- პრეფიქსის გარეშე)','Grafana variable name (without var- prefix)'),variable),field(tr('დროის დიაპაზონი','Time range'),duration),field(tr('განახლება','Refresh'),refresh)),field(tr('ჰოსტები / ცვლადის მნიშვნელობები','Hosts / variable values'),hosts),row(btn(tr('პანელების ჩატვირთვა','Load panels'),load,'primary'),btn(tr('გაჩერება / გასუფთავება','Stop / clear'),()=>{output.replaceChildren();status.textContent='';})),status,node('p',{class:'muted'},tr('მაქსიმუმ 8 პანელი. დატოვეთ ავტომატური განახლება გამორთული პირველი ტესტისთვის. Grafana-ს საკუთარი უფლებები მოქმედებს; Bridge-ის Query approval ამ ვიზუალურ რეჟიმს არ აკონტროლებს.','Maximum 8 panels. Keep refresh off for the first test. Grafana permissions apply; Bridge query approval does not govern this visual mode.'))),output);
+
+// V4.2: read-only time-series charts. No iframe or external chart libraries.
+let v42Busy=false;
+const v42Colors=['#73bf69','#f2495c','#5794f2','#fade2a','#b877d9','#ff9830','#56a8a8','#c8d0d9'];
+function v42Chart(m,title){
+ const all=m.series.map((a,i)=>({points:a.filter(p=>Number.isFinite(p[0])),label:[m.seriesMeta?.[i]?.name,m.seriesMeta?.[i]?.labels].filter(Boolean).join(' ')||'Series '+(i+1),i})).filter(a=>a.points.length);
+ const series=all.slice(0,8);const box=node('section',{class:'v42-chart'},node('h3',{},title),node('p',{class:'muted'},m.uid+' / '+m.panel+' / '+m.ref+' · '+(m.unit||'unit unspecified')+' · '+new Date(m.from).toISOString()+' → '+new Date(m.to).toISOString()));
+ if(!series.length){box.append(node('p',{},tr('დროითი მონაცემები არ დაბრუნებულა.','No timestamped samples returned.')));return box;}
+ const warnings=[m.truncated?'Bridge returned partial data.':'',m.hasPanelTransformations?'Raw query; Grafana transformations not applied.':'',all.length>8?'First 8 of '+all.length+' series shown.':'','Raw samples; missing samples are not zero.'].filter(Boolean);
+ const canvas=node('canvas',{class:'v42-canvas',width:1000,height:265,role:'img','aria-label':title});const tip=node('p',{class:'v42-tip',role:'status'},'Hover over the chart for actual samples.');const legend=node('div',{class:'row'});const active=new Set(series.map(x=>x.i));
+ const zoom=choose([['1','Full range'],['0.5','Latest half'],['0.25','Latest quarter']],'1','Chart zoom');
+ let rendered=[];const draw=()=>{const ctx=canvas.getContext('2d');if(!ctx)return;const w=canvas.width,h=canvas.height,L=76,R=w-20,T=15,B=h-36;const from=m.to-(m.to-m.from)*Number(zoom.value);const shown=series.filter(a=>active.has(a.i)).map(a=>({...a,points:a.points.filter(p=>p[0]>=from&&p[0]<=m.to)}));const values=shown.flatMap(a=>a.points.map(p=>p[1]));let low=values.length?Math.min(...values):0,high=values.length?Math.max(...values):1;if(low===high){const pad=Math.max(Math.abs(low)*.1,1);low-=pad;high+=pad;} const x=t=>L+(R-L)*(t-from)/(m.to-from),y=v=>B-(B-T)*(v-low)/(high-low);ctx.fillStyle='#181b1f';ctx.fillRect(0,0,w,h);ctx.font='12px system-ui';ctx.fillStyle='#b8c0cc';ctx.strokeStyle='#343943';ctx.lineWidth=1;ctx.textAlign='right';for(let i=0;i<=4;i++){const yy=T+(B-T)*i/4;ctx.beginPath();ctx.moveTo(L,yy);ctx.lineTo(R,yy);ctx.stroke();ctx.fillText(Number((high-(high-low)*i/4).toPrecision(5)),L-8,yy+4);}ctx.textAlign='center';for(let i=0;i<=5;i++){const xx=L+(R-L)*i/5;ctx.beginPath();ctx.moveTo(xx,T);ctx.lineTo(xx,B);ctx.stroke();ctx.fillText(new Date(from+(m.to-from)*i/5).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),xx,B+20);} rendered=[];for(const a of shown){ctx.fillStyle=v42Colors[a.i%8];for(const p of a.points){const xx=x(p[0]),yy=y(p[1]);ctx.fillRect(xx-1.6,yy-1.6,3.2,3.2);rendered.push({x:xx,y:yy,p,label:a.label});}}if(!values.length){ctx.fillStyle='#b8c0cc';ctx.fillText('No samples in visible range',(L+R)/2,(T+B)/2);}};
+ for(const a of series){const b=btn(a.label,()=>{active.has(a.i)?active.delete(a.i):active.add(a.i);b.setAttribute('aria-pressed',String(active.has(a.i)));draw();});b.style.borderLeft='5px solid '+v42Colors[a.i%8];b.setAttribute('aria-pressed','true');legend.append(b);}
+ canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect();const x=(e.clientX-r.left)*canvas.width/r.width,y=(e.clientY-r.top)*canvas.height/r.height;let best=null,d=Infinity;for(const p of rendered){const dd=(p.x-x)**2+(p.y-y)**2;if(dd<d){best=p;d=dd;}}tip.textContent=best&&d<900?best.label+' · '+new Date(best.p[0]).toISOString()+' · '+best.p[1]+' '+(m.unit||''):'No sample near pointer';});zoom.addEventListener('change',draw);box.append(row(field('Zoom',zoom)),canvas,legend,tip,node('p',{class:'muted'},warnings.join(' ')),node('details',{},node('summary',{},'Verified metric summary'),node('pre',{},metricSummary(m))));draw();return box;
 }
+function v42Profiles(item,scope){
+ const text=String(item.title||'');
+ if(scope==='SetantaBet'&&/\bsda\b|registration|რეგისტრაცი/i.test(text))return [{q:'Compliance',match:/sda|registrat/i},{q:'Registration',match:/registrat|sign.?up|sda/i},{q:'Third Party',match:/sda/i}];
+ if(/\b(?:cpu|memory|ram)\b/i.test(text))return [{q:/memory|ram/i.test(text)?'Memory':'CPU',match:/cpu|memory|ram/i}];
+ if(/\bbgp\b/i.test(text))return [{q:'BGP',match:/bgp|peer/i}];
+ return liveConcepts.filter(c=>c.re.test(text)&&c.q!=='Log Search').slice(0,3);
+}
+function v42Rank(x){return v41Rank(x);}
+async function v42Load(scope,profiles,minutes,output,status,signal,exactUid='',ids=[]){
+ if(v42Busy)throw new Error('Another chart request is running.');v42Busy=true;let calls=0,attempts=0,verified=0;const gaps=[],candidates=[],seen=new Set();
+ const check=()=>{signal.throwIfAborted();if(platform!==scope||!output.isConnected)throw new Error('View changed; chart request stopped.');};
+ const call=async(action,conn,params)=>{check();if(++calls>12)throw new Error('Chart discovery budget reached');const r=await bridgeCall(action,scope,conn,params,signal);check();return r;};
+ try{if(!profiles.length&&!exactUid){status.textContent='No recognized incident profile. Search in Grafana charts manually.';return;}
+ const connections=(await call('connections','',{})).filter(c=>c.type==='grafana').slice(0,2);
+ if(!connections.length)throw new Error('No approved Grafana connection for this platform.');
+ for(const c of connections){for(const profile of (exactUid?[{q:'',match:/.+/}]:profiles)){if(calls>=8)break;let dashboards;try{dashboards=exactUid?[{uid:exactUid,title:exactUid}]:await call('dashboards',c.id,{q:profile.q});}catch(e){gaps.push(profile.q+': '+e.message);continue;}
+ for(const d of (dashboards||[]).slice(0,2)){if(calls>=9)break;const key=c.id+'|'+d.uid;if(seen.has(key))continue;seen.add(key);let panels;try{panels=await call('panels',c.id,{uid:d.uid});}catch(e){gaps.push(d.uid+': '+e.message);continue;}for(const p of panels){if(!(ids.length?ids.includes(p.id):profile.match.test(p.title)))continue;for(const t of p.targets||[]){if(t.sql||t.redis||!/prometheus|cloudwatch/i.test(t.datasourceType||'')){gaps.push(d.uid+'/'+p.id+'/'+t.ref+': unsupported or non-time-series policy');continue;}if(!t.approved){gaps.push(d.uid+'/'+p.id+'/'+t.ref+': approval required');continue;}candidates.push({dashboard:d,panel:p,target:t,connection:c.id});}}}}}
+ candidates.sort((a,b)=>v42Rank(a)-v42Rank(b));const used=new Set();for(const x of candidates){if(attempts>=2||calls>=12)break;const {dashboard:d,panel:p,target:t,connection:c}=x,key=c+'|'+d.uid+'|'+p.id+'|'+t.ref;if(used.has(key))continue;used.add(key);attempts++;try{const started=Date.now();const m=await call('metric',c,{uid:d.uid,panel:p.id,ref:t.ref,minutes});const issue=checkV403Metric(m,d.uid,p.id,t.ref,minutes,started);if(issue)throw new Error(issue);if(m.snapshotOnly||!m.series.some(a=>a.some(p=>Number.isFinite(p[0]))))throw new Error('No timestamped samples');const chart=v42Chart(m,p.title);const origin=scope==='SetantaBet'?'https://grafana.setanta.bet':scope==='Aviator'?'https://monitor.crash.aviator.studio':null;if(origin){const u=new URL('/d/'+encodeURIComponent(d.uid),origin);u.searchParams.set('viewPanel',p.id);u.searchParams.set('from',m.from);u.searchParams.set('to',m.to);chart.append(node('a',{href:u.href,target:'_blank',rel:'noopener noreferrer'},'Open in Grafana ↗'));}output.append(chart);verified++;}catch(e){gaps.push(key+': '+e.message);}}
+ if(candidates.length>attempts)gaps.push('Additional candidates omitted by query budget.');status.textContent='Verified charts: '+verified+' / '+attempts+' attempts. '+(verified?'Candidate telemetry; verify relevance and scope.':'No verified time-series data.');if(gaps.length)output.append(node('details',{},node('summary',{},'Coverage / approval gaps'),node('pre',{},gaps.slice(0,30).join('\n'))));
+ }finally{v42Busy=false;}
+}
+function v42Controls(scope,profiles,exactUid='',ids=[]){
+ const box=node('div',{class:'v42-controls'}),output=node('div',{}),status=node('p',{class:'muted',role:'status'}),minutes=choose([['15','15 min'],['30','30 min'],['60','60 min']],'15','Range');let controller=null;const load=async()=>{if(controller)return;controller=new AbortController();output.replaceChildren();status.textContent='Loading approved Grafana metrics…';try{await v42Load(scope,profiles,Number(minutes.value),output,status,controller.signal,exactUid,ids);}catch(e){status.textContent=clean(e.message,250);}finally{controller=null;}};box.append(node('p',{class:'muted'},'Read-only saved queries; max 2 targets per load. Saved variable scope is unchanged; host-specific attribution requires verified labels. No SQL or Redis.'),row(field('Range',minutes),btn(tr('გრაფიკების ჩატვირთვა','Load charts / refresh'),load,'primary'),btn(tr('შეჩერება','Cancel'),()=>controller?.abort())),status,output);return box;
+}
+function v42IncidentCharts(scope,item){const details=node('details',{class:'v42-incident'},node('summary',{},tr('Grafana გრაფიკები','Grafana incident charts')));details.append(node('p',{class:'muted'},'Incident-related candidate panels; not proof of root cause. No automatic host filtering.'),v42Controls(scope,v42Profiles(item,scope)));return details;}
+function wallboardView(workspace){heading(workspace,'Grafana პანელები','Grafana Charts',tr('რეალური Bridge მეტრიკები iframe-ის გარეშე.','Verified Bridge metrics without iframe.'));const scope=platform,query=input('',{placeholder:'Dashboard search: Registration / CPU / Payment Lifecycle'}),uid=input('',{placeholder:'Optional exact dashboard UID'}),panels=input('',{placeholder:'Optional panel IDs: 3, 4'}),out=node('div',{});workspace.append(card(field('Dashboard search',query),field('Exact UID',uid),field('Panel IDs',panels),btn('Find approved charts',()=>{const q=query.value.trim(),u=uid.value.trim(),raw=panels.value.trim();if((!q&&!u)||(u&&!/^[A-Za-z0-9_-]{1,80}$/.test(u))||(raw&&!/^\d+(?:\s*,\s*\d+)*$/.test(raw))){replace(out,node('p',{},'Enter a search term or valid UID and optional comma-separated panel IDs.'));return;}replace(out,v42Controls(scope,[{q,match:/.+/}],u,raw?raw.split(',').map(Number):[]));},'primary')),out);}
 
 function monitorView(workspace){
  heading(workspace,'მონიტორინგი','Monitoring',tr('შეამოწმეთ კავშირები და გაუშვით მხოლოდ დამტკიცებული Grafana-ის მეტრიკები.','Check connections and execute approved Grafana metrics.'));
