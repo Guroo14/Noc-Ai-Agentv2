@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-DHokob/npaHLjQonn1GaHOcGGpgrTOsY+9ZQZaXqJ6Y=' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src 'self' blob:; font-src 'self' blob:; img-src blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
-<title>NOC GPT V4.2 · Intelligent Incident Wallboard</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yk66jvazGbu76GsU4mhikAs9I65P3btTHukNcKjq6r0=' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src 'self' blob:; font-src 'self' blob:; img-src blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
+<title>NOC GPT V4.4 · Autonomous Intelligence</title>
 <style>
 :root{color-scheme:dark;--bg:#0e0e13;--rail:#131318;--panel:#17171f;--hover:#21212c;--line:#2a2933;--ink:#f2f0f6;--muted:#aaa7b7;--accent:#ff5475;--rose:#351b28;--good:#6adaac;--shadow:#0007}
 :root[data-theme="light"]{color-scheme:light;--bg:#f9f7fa;--rail:#f0edf2;--panel:#fff;--hover:#f3edf4;--line:#ded8e2;--ink:#251b29;--muted:#61566b;--accent:#a82148;--rose:#f7dce7;--good:#216a51;--shadow:#280e2520}
@@ -22,7 +22,7 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 <body>
 <div class="app" id="app">
 <aside id="sidebar" aria-label="NOC GPT">
-<div class="brand"><span class="mark" aria-hidden="true">◈</span><div><strong>NOC GPT</strong><small>V4.1 AUTONOMOUS INVESTIGATION</small></div></div>
+<div class="brand"><span class="mark" aria-hidden="true">◈</span><div><strong>NOC GPT</strong><small>V4.4 AUTONOMOUS INTELLIGENCE</small></div></div>
 <button class="primary" id="newChat"></button>
 <nav class="nav" id="nav"></nav>
 <div class="history"><input id="chatSearch" type="search"><div id="history"></div></div>
@@ -158,7 +158,7 @@ const schema = {
   tasks:{id:100,platform:80,title:200,body:8000,owner:100,due:40,priority:enums.priority,done:true,updated:40},
   chats:{id:100,platform:80,title:200,updated:40,pinned:true,messages:[]},
   evaluations:{id:100,platform:80,title:200,body:8000,provider:100,updated:40,score:10},
-  operations:{id:100,platform:80,kind:['catalog','profile','run','change','context','evaluation'],updated:40,data:validOpsData}
+  operations:{id:100,platform:80,kind:['catalog','profile','run','change','context','evaluation','incident_case'],updated:40,data:validOpsData}
 };
 function validate(raw) {
   const invalid = () => fail('ფაილის სქემა არასწორია','Workspace schema is invalid');
@@ -260,7 +260,10 @@ const concepts = {
 const canonical = new Map(Object.entries(concepts).flatMap(([concept,words]) => words.map(word => [word,concept])));
 const norm = value => String(value).normalize('NFC').toLowerCase().trim();
 function terms(value) {
-  return (norm(value).match(/[\p{L}\p{N}_-]{2,}/gu) || []).map(word => canonical.get(word) || word);
+  const text=norm(value);
+  const words=(text.match(/[\p{L}\p{N}_-]{2,}/gu)||[]).map(word=>canonical.get(word)||word);
+  const identifiers=text.match(/(?:\b\d{1,3}(?:\.\d{1,3}){3}\b|%[a-z0-9_-]+(?:-[a-z0-9_-]+)+|\b[a-z]+\d+(?:\/\d+)+\b|\b[a-z][a-z0-9_-]*[.:][a-z0-9_.:-]+\b)/gi)||[];
+  return [...words,...identifiers.map(x=>'exact:'+x)];
 }
 function segments(body) {
   const sections = String(body).split(/(?=^#{1,6}\s+)/m);
@@ -269,10 +272,10 @@ function segments(body) {
     if (!raw) return [];
     const title = raw.match(/^#{1,6}\s+([^\n]+)/)?.[1]?.slice(0,140) || '';
     const chunks = [];
-    while (raw.length > 1450) {
-      const newline = raw.lastIndexOf('\n',1450);
-      const space = raw.lastIndexOf(' ',1450);
-      const end = newline > 720 ? newline : space > 720 ? space : 1450;
+    while (raw.length > 4200) {
+      const newline = raw.lastIndexOf('\n\n',4200);
+      const space = raw.lastIndexOf('\n',4200);
+      const end = newline > 1800 ? newline : space > 1800 ? space : 4200;
       chunks.push({title,text:raw.slice(0,end)});
       raw = raw.slice(end).trimStart();
     }
@@ -332,7 +335,7 @@ function rank(records, query, filters={}, limit=5) {
     if (alert && q.includes(alert)) score += 7;
     if (section && q.includes(section)) score += 3;
     if (q.length > 6 && norm(chunk.text).includes(q)) score += 4;
-    chunk.score = hits >= Math.min(2,queryTerms.length) ? score + hits/Math.sqrt(queryTerms.length*freq.size) + conceptHits*.35 : 0;
+    chunk.score = (hits >= Math.min(2,queryTerms.length) || queryTerms.some(t=>t.startsWith('exact:')&&freq.has(t))) ? score + hits/Math.sqrt(queryTerms.length*freq.size) + conceptHits*.35 + 10*queryTerms.filter(t=>t.startsWith('exact:')&&freq.has(t)).length : 0;
   }
   const seen = new Set();
   return chunks.filter(c => c.score > 0).sort((a,b) => b.score-a.score || b.record.updated.localeCompare(a.record.updated))
@@ -735,7 +738,7 @@ function navigate(key){
 function currentChat(){return state.chats.find(c=>c.id===selectedChat&&c.platform===platform);}
 function applyPreferences(){document.documentElement.lang=options.lang;document.documentElement.dataset.theme=options.theme;}
 function renderShell(){
- const here=locations.find(entry=>entry[0]===locationKey);
+ const here=locations.find(entry=>entry[0]===(locationKey==='incidentDetail'?'incidents':locationKey));
  $('pageTitle').textContent=tr(here[2],here[3]);$('newChat').textContent=tr('＋ ახალი ჩატი','＋ New chat');
  $('chatSearch').placeholder=tr('ჩატების ძებნა','Search conversations');
  $('chatSearch').setAttribute('aria-label',$('chatSearch').placeholder);
@@ -744,7 +747,7 @@ function renderShell(){
  $('localStatus').classList.toggle('external',external);
  $('platform').replaceChildren(...state.platforms.map(p=>node('option',{value:p},p)));
  $('platform').value=platform;$('platform').disabled=!!pending||locked;$('platform').setAttribute('aria-label',word('platform'));
- $('nav').replaceChildren(...locations.map(([key,icon,ka,en])=>node('button',{type:'button','aria-current':key===locationKey?'page':null,onclick:()=>navigate(key)},node('span',{class:'icon','aria-hidden':'true'},icon),tr(ka,en))));
+ $('nav').replaceChildren(...locations.map(([key,icon,ka,en])=>node('button',{type:'button','aria-current':key===here[0]?'page':null,onclick:()=>navigate(key)},node('span',{class:'icon','aria-hidden':'true'},icon),tr(ka,en))));
  $('lang').textContent=tr('English','ქართული');$('theme').textContent=options.theme==='dark'?tr('ნათელი','☀ Light'):tr('მუქი','◐ Dark');
  $('prefs').setAttribute('aria-label',word('settings'));$('prefs').title=word('settings');
  $('fold').setAttribute('aria-label',tr('გვერდითი მენიუ','Toggle sidebar'));
@@ -760,6 +763,7 @@ function renderHistory(){
  },'conversation'+(selectedChat===c.id?' active':''))));
 }
 function render(){
+ stopIncidentView?.();stopIncidentView=null;
  applyPreferences();renderShell();
  const view=$('view');view.className='view';
  if(locked){
@@ -767,7 +771,7 @@ function render(){
  }
  if(locationKey==='chat'){renderChat();return;}
  const workspace=node('div',{class:'workspace'});view.replaceChildren(workspace);
- ({runbooks:runbookView,incidents:incidentView,workbench:investigationView,operations:operationsView,memory:memoryView,monitor:monitorView,wallboard:wallboardView,handover:handoverView,jira:jiraView,tasks:tasksView,tools:toolsView})[locationKey](workspace);
+ ({runbooks:runbookView,incidents:incidentView,incidentDetail:incidentDetailView,workbench:investigationView,operations:operationsView,memory:memoryView,monitor:monitorView,wallboard:wallboardView,handover:handoverView,jira:jiraView,tasks:tasksView,tools:toolsView})[locationKey](workspace);
 }
 function heading(target,ka,en,detail){
  target.append(node('h2',{},tr(ka,en)));
@@ -1121,7 +1125,7 @@ async function submit(value,mode,depth,external){
   if(!operational.length&&task==='jira'){const prior=state.chats.find(c=>c.id===id&&c.platform===activePlatform)?.messages.slice(0,-1).reverse().find(m=>m.role==='assistant'&&m.sources.some(x=>x.id.startsWith('E')));if(prior)operational=prior.sources.filter(x=>x.id.startsWith('E')).slice(0,5).map(x=>({label:'Prior investigation (historical, not current) · '+x.label,text:x.text}));}
   const wantsJira=/jira|ჯირა/i.test(text);
   const liveResearch=task==='investigate'&&!screenshot.length;
-  if(liveResearch&&options.bridge){operational=await collectV4Live(text,activePlatform,depth,controller.signal,trace);}
+  if(liveResearch&&options.bridge&&!operational.length){operational=await collectV4Live(text,activePlatform,depth,controller.signal,trace);}
   const budget=Math.max(0,depth==='instant'?Math.min(2,8-operational.length):Math.min(depth==='deep'?5:4,8-operational.length-2));
   const knownProviders=[...new Set([...scoped,...state.incidents.filter(d=>d.platform===activePlatform)].map(d=>d.provider).filter(Boolean))];
   const filter={platform:activePlatform,knownProviders,strictProvider:true};
@@ -1640,7 +1644,8 @@ function incidentView(workspace){
     const evidence={platform:scope,label:'PagerDuty '+item.id,text:notes};
     return card(node('div',{class:'row spread'},node('h3',{},item.title),row(pill(statusName(item.status)),item.urgency?pill(item.urgency):null)),
      node('p',{class:'muted'},[item.id,item.service,timeText(item.created),item.resolved?timeText(item.resolved):'',formatted].filter(Boolean).join(' · ')),
-     row(btn(tr('კვლევა','Investigate'),()=>incidentInvestigation(scope,snapshot.connection,item)),
+     row(btn(tr('ინციდენტის დეტალები','Incident details'),()=>openIncidentDetail(scope,snapshot.connection,item),'primary'),
+      btn(tr('კვლევა','Investigate'),()=>incidentInvestigation(scope,snapshot.connection,item)),
       btn(tr('დამატებითი მტკიცებულებები','Explore evidence'),()=>startWorkbench(item.id,'deep',snapshot.connection)),btn('Jira',()=>drill('Investigate active incident '+item.id+' and prepare Jira comment','investigate',evidence)),
       btn(tr('არქივში შენახვა','Save to memory'),guard(async()=>{
        if(!enums.status.includes(item.status))item.status='unknown';
@@ -1676,6 +1681,9 @@ function incidentView(workspace){
  });
  search.addEventListener('input',draw);
  workspace.append(row(btn(tr('განახლება','Refresh'),refresh,'primary'),connectButton(),search),row(field('PagerDuty',connection),field(word('status'),status),field(tr('პერიოდი','Period'),hours),field(tr('ავტომატური განახლება','Auto-refresh'),auto)),msg,results);
+ const saved=opsRows(scope,'incident_case').slice().sort((a,b)=>b.updated.localeCompare(a.updated));
+ if(saved.length)workspace.append(node('details',{},node('summary',{},tr('შენახული ტრიაჟი','Saved triage')),
+  node('ul',{},saved.slice(0,40).map(({data:c})=>node('li',{},btn(c.title+' · '+c.id,()=>openIncidentDetail(scope,c.connection,c)))))));
  if(options.bridge)connect().catch(error=>{msg.textContent=error.message;});draw();
 }
 function metricSummary(metric){
@@ -1807,41 +1815,117 @@ function jiraView(workspace){
   row(btn(tr('მონახაზის შექმნა','Create draft'),generate,'primary'),btn(tr('AI-ით გამართვა','Polish with AI'),()=>{generate();drill(result.value,'polish');}))),
   card(result,btn(tr('Jira-ს ტექსტის კოპირება','Copy Jira comment'),guard(()=>clipboard(result.value)))));
 }
+async function handoverPagerDuty(scope,start,end,signal) {
+ const incidents=[];
+ const warnings=[];
+ const checked=time();
+ const connections=scopedConnections(await bridgeCall('connections',scope,'',{},signal)).filter(c=>c.type==='pagerduty');
+ if(!connections.length)return {incidents,warnings:[tr('PagerDuty კავშირი არ არის','No PagerDuty connection configured')],checked};
+ const now=Date.now();
+ const oldest=now-167*3600000;
+ if(start<oldest)warnings.push(tr('PagerDuty-ის პერიოდი შეიზღუდა ბოლო 167 საათით','PagerDuty lookback is limited to 167 hours'));
+ for(const connection of connections){
+  const ranges=[{status:'active',since:oldest,until:now}];
+  // Query the full supported lookback so incidents triggered before the shift can still appear by update time.
+  if(oldest<Math.min(end,now))ranges.push({status:'all',since:oldest,until:Math.min(end,now)});
+  for(const range of ranges){
+   try{
+    const result=await bridgeCall('incidents',scope,connection.id,{
+     status:range.status,since:new Date(range.since).toISOString(),until:new Date(range.until).toISOString()
+    },signal);
+    if(!Array.isArray(result?.items))throw new Error('Unexpected PagerDuty response');
+    if(result.more||result.truncated)warnings.push(connection.id+' · '+range.status+' · '+tr('ნაწილობრივი სია','Partial result'));
+    for(const item of result.items){
+     if(!safeId(item?.id))continue;
+     const active=['triggered','acknowledged'].includes(item.status);
+     const inWindow=[item.created,item.updated,item.resolved].some(date=>Date.parse(date)>=start&&Date.parse(date)<=end);
+     if(active||inWindow)incidents.push({...item,connection:connection.id});
+    }
+   }catch(error){
+    signal.throwIfAborted();
+    warnings.push(connection.id+' · '+range.status+' · '+safeOpsLabel(error.message,180));
+   }
+  }
+ }
+ return {incidents:[...new Map(incidents.map(i=>[JSON.stringify([i.connection,i.id]),i])).values()],warnings,checked};
+}
+
 function handoverView(workspace){
  heading(workspace,'ცვლის გადაბარება','Handover',tr('შეადგინეთ ცვლის ანგარიში პლატფორმების მიხედვით.','Build a shift summary grouped by platform.'));
- const from=node('input',{type:'datetime-local',value:localDate(blankTime())}),to=node('input',{type:'datetime-local',value:localDate(new Date(Math.ceil(Date.now()/60000)*60000).toISOString())});
+ const from=node('input',{type:'datetime-local',value:localDate(blankTime())});
+ const to=node('input',{type:'datetime-local',value:localDate(new Date(Math.ceil(Date.now()/60000)*60000).toISOString())});
  const mode=choose([['intelligent',tr('სტრუქტურირებული','Structured')],['polish',tr('მხოლოდ ტექსტის გამართვა','Polish only')]],'intelligent','Mode');
  const notes=area('',{maxlength:14000,placeholder:tr('დამატებითი ჩანაწერები','Additional notes')});
- const result=resultArea();
- function generate(){
+ const result=resultArea(), status=node('p',{role:'status',class:'muted'});
+ let current=null;
+ stopIncidentView=()=>current?.abort();
+ async function generate(){
+  if(current)return;
   if(mode.value==='polish'){result.value=localIntelligence('polish',redact(notes.value),[]);return;}
   const start=Date.parse(from.value),end=Date.parse(to.value);
   if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)fail('დროის ფანჯარა არასწორია','Invalid time window');
-  const blocks=[];
-  for(const p of state.platforms){
-   const local=state.incidents.filter(r=>r.platform===p&&(r.status==='triggered'||r.status==='acknowledged'||[r.updated,r.started].some(t=>Date.parse(t)>=start&&Date.parse(t)<=end)));
-   const open=state.tasks.filter(r=>r.platform===p&&!r.done);
-   const snapshot=live.get(p);
-   const remote=(snapshot?.items||[]).filter(r=>!local.some(l=>l.source==='PagerDuty '+r.id)&&
-    (r.status==='triggered'||r.status==='acknowledged'||[r.created,r.updated].some(t=>Date.parse(t)>=start&&Date.parse(t)<=end)));
-   if(!local.length&&!remote.length&&!open.length)continue;
-   const lines=[p,...local.map(r=>'• '+r.title+' — '+statusName(r.status)+' ['+r.source+']'+(r.body?'\n  '+r.body:'')),
-    ...remote.map(r=>'• '+r.title+' — '+statusName(r.status)+' [PagerDuty '+r.id+' / '+snapshot.at+']'),
-    ...open.map(r=>'• '+tr('ღია დავალება','Open task')+' — '+r.title+([r.owner,r.due].filter(Boolean).length?' ('+[r.owner,r.due].filter(Boolean).join(', ')+')':''))];
-   blocks.push(lines.join('\n'));
+  const controller=new AbortController();
+  current=controller;
+  const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(60000)]);
+  build.disabled=true;
+  const extra=redact(notes.value.trim()),blocks=[];
+  try {
+   for(const p of state.platforms){
+    status.textContent=tr('PagerDuty-ის შემოწმება','Checking PagerDuty')+' · '+p;
+    const local=state.incidents.filter(r=>r.platform===p&&(r.status==='triggered'||r.status==='acknowledged'||
+     [r.updated,r.started].some(t=>Date.parse(t)>=start&&Date.parse(t)<=end)));
+    const open=state.tasks.filter(r=>r.platform===p&&!r.done);
+    let remote={incidents:[],warnings:[],checked:''};
+    try{remote=await handoverPagerDuty(p,start,end,signal);}
+    catch(error){
+     if(controller.signal.aborted)return;
+     remote.warnings.push(tr('PagerDuty მონაცემები ვერ განახლდა','PagerDuty refresh unavailable')+' · '+safeOpsLabel(error.message,200));
+    }
+    if(controller.signal.aborted)return;
+    const matching=(record,i)=>record.id==='PD:'+i.connection+':'+i.id||
+     (!record.id.startsWith('PD:')&&record.source==='PagerDuty '+i.id&&remote.incidents.filter(j=>j.id===i.id).length===1);
+    const localOnly=local.filter(r=>!remote.incidents.some(i=>matching(r,i)));
+    const lines=[p,...(remote.checked?[tr('PagerDuty შემოწმდა','PagerDuty requested at')+' · '+remote.checked]:[]),
+     ...remote.warnings.map(w=>tr('დაფარვა','Coverage')+' · '+w),
+     ...localOnly.map(r=>'• '+r.title+' · '+statusName(r.status)+' ['+r.source+' / '+tr('ლოკალური ჩანაწერი','local record')+']'+(r.body?'\n  '+r.body:'')),
+     ...remote.incidents.map(r=>'• '+safeOpsLabel(r.title,300)+' · '+statusName(incidentStates.includes(r.status)?r.status:'unknown')+
+      ' [PagerDuty '+r.connection+' / '+r.id+']'),
+     ...open.map(r=>'• '+tr('ღია დავალება','Open task')+' · '+r.title+([r.owner,r.due].filter(Boolean).length?' ('+[r.owner,r.due].filter(Boolean).join(', ')+')':''))];
+    const cases=opsRows(p,'incident_case').filter(row=>{
+     const c=row.data;
+     return remote.incidents.some(i=>i.id===c.id&&i.connection===c.connection)||
+      ['triggered','acknowledged'].includes(c.status)||[row.updated,c.created,c.resolved].some(date=>Date.parse(date)>=start&&Date.parse(date)<=end);
+    });
+    for(const {data:c} of cases.slice(-20)){
+     const recovery=incidentRecovery(c);
+     lines.push('• '+c.title+' [PagerDuty '+c.connection+' / '+c.id+'] · '+
+      tr('ლოკალური ტრიაჟი','Saved triage')+(c.checked?' '+c.checked:''),
+      '  '+tr('პასუხისმგებელი','Owner')+' · '+(c.owner||tr('უცნობია','Unknown'))+' · '+
+      tr('აღდგენა','Recovery')+' · '+localized(recoveryText,recovery.state),
+      '  '+suggestNextCheck(c));
+    }
+    if(lines.length>1)blocks.push(lines.join('\n'));
+   }
+   if(extra)blocks.push(tr('დამატებითი ჩანაწერები','Additional notes')+'\n'+extra);
+   result.value=tr('ცვლის გადაბარება','Shift handover')+' · '+new Date(start).toISOString()+' → '+new Date(end).toISOString()+
+    '\n\n'+(blocks.join('\n\n')||tr('ჩანაწერები ვერ მოიძებნა.','No records were found.'))+
+    '\n\n'+tr('PagerDuty-ისა და ტექნიკური აღდგენის სტატუსები ცალ-ცალკე მოწმდება.','PagerDuty workflow and technical recovery are verified separately.');
+   status.textContent='';
+  }finally{
+   current=null;
+   build.disabled=false;
   }
-  if(notes.value.trim())blocks.push(tr('დამატებითი ჩანაწერები / პლატფორმა დაუზუსტებელია','Additional notes / platform unassigned')+'\n'+redact(notes.value.trim()));
-  result.value=tr('ცვლის გადაბარება','Shift handover')+' · '+new Date(start).toISOString()+' → '+new Date(end).toISOString()+
-   '\n\n'+(blocks.join('\n\n')||tr('არჩეულ პერიოდში ჩანაწერები ვერ მოიძებნა.','No records were found for the selected scope.'))+
-   '\n\n'+tr('PagerDuty-ის დახურული სტატუსი ტექნიკურ აღდგენას თავისთავად არ ადასტურებს.','PagerDuty closure alone does not verify technical recovery.');
  }
- workspace.append(card(row(field(tr('რეჟიმი','Mode'),mode),field(tr('დასაწყისი','From'),from),field(tr('დასასრული','To'),to)),field(word('notes'),notes),
-  row(btn(tr('გადაბარების მომზადება','Build handover'),guard(generate),'primary'),
+ const build=btn(tr('გადაბარების მომზადება','Build handover'),guard(generate),'primary');
+ workspace.append(card(row(field(tr('რეჟიმი','Mode'),mode),field(tr('დასაწყისი','From'),from),field(tr('დასასრული','To'),to)),
+  field(word('notes'),notes),row(build,
    btn(tr('AI-ით გამართვა','Polish with AI'),guard(()=>{
+    if(current)return;
     if(mode.value!=='polish')fail('AI-ით გასამართავად გამოიყენეთ მხოლოდ ტექსტის რეჟიმი','Use Polish only mode to send user-entered text for polishing');
-    generate();drill(result.value,'polish');
-   })))),card(result,btn(tr('გადაბარების კოპირება','Copy handover'),guard(()=>clipboard(result.value)))));
+    result.value=localIntelligence('polish',redact(notes.value),[]);drill(result.value,'polish');
+   }))),status),card(result,btn(tr('გადაბარების კოპირება','Copy handover'),guard(()=>clipboard(result.value)))));
 }
+
 
 let workbenchSeed=null;
 const investigationModes=[
@@ -1899,6 +1983,21 @@ function comparePooled(metric,baseline){
  return tr('გაერთიანებული ნიმუშების საშუალო','Pooled sample mean')+' · '+precision(current.mean)+' / '+precision(prior.mean)+
   ' · Δ '+precision(delta)+percentage+'. '+tr('შედარება თავისთავად მიზეზს არ ადასტურებს.','This comparison alone establishes no cause.');
 }
+// V4.4 bounded AI planner: model output is an untrusted candidate index only.
+function v44Choice(text,count){
+ try{const value=JSON.parse(String(text).trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));
+ return Number.isInteger(value.index)&&value.index>=0&&value.index<count?value.index:-1;}catch{return -1;}
+}
+async function v44Pick(scope,question,candidates,evidence,signal,log){
+ if(candidates.length<2)return 0;
+ const provider=[options.preferred==='groq'?'groq':'gemini',options.preferred==='groq'?'gemini':'groq'].find(p=>canSend(p,'text')&&options[p].evidence&&options[p].model);
+ if(!provider){log('AI planner','No authorized evidence provider; deterministic fallback');return 0;}
+ try{
+  const job={task:'planning',category:'text',requiresEvidence:true,images:[],data:{platform:scope,userInput:'Select the most relevant next read-only dashboard candidate. Return ONLY JSON with integer index. Do not invent candidates. '+question,candidates:candidates.map((x,index)=>({index,uid:x.uid,panel:x.panel,ref:x.ref||''})),evidence:evidence.filter(x=>x.id.startsWith('E')).map(x=>({id:x.id,label:x.label,text:x.text.slice(0,1800)}))}};
+  const answer=await generation(provider,options[provider].model,job,AbortSignal.any([signal,AbortSignal.timeout(12000)]));
+  const index=v44Choice(answer,candidates.length);log('AI planner',index<0?'Invalid selection; deterministic fallback':provider+' selected candidate '+(index+1));return Math.max(0,index);
+ }catch(error){signal.throwIfAborted();log('AI planner','Unavailable; deterministic fallback');return 0;}
+}
 function investigationView(workspace) {
  const scope=platform, seed=workbenchSeed||{};workbenchSeed=null;
  heading(workspace,'კვლევის სამუშაო სივრცე','Investigation workspace',
@@ -1910,6 +2009,7 @@ function investigationView(workspace) {
  const span=choose([['15','15 min'],['30','30 min'],['60','60 min']],String(seed.checkpoint?.minutes||60),'Metric window');
  const pd=choose([['',tr('ავტომატურად','Auto')]],'','PagerDuty connection');
  const [allowBrowser,browserToggle]=check(tr('დამტკიცებული გვერდების წაკითხვა ფონურ ჩანართებში','Read approved pages in background tabs'),seed.checkpoint?.browser??true);
+ const [plannerLabel,plannerToggle]=check(tr('AI-ის მიერ შემდეგი Dashboard-ის შერჩევა (ნებადართულ AI-ს გაუგზავნის მტკიცებულებას)','AI selects next dashboard (sends evidence to authorized AI)'),false);
  const phase=node('p',{role:'status',class:'muted'}), activity=node('ol',{'aria-label':tr('კვლევის აქტივობა','Investigation activity')});
  const results=node('div',{}), sources=node('div',{}), linkList=node('ul',{}), stop=btn(tr('შეჩერება','Stop investigation'),()=>running?.abort());
  let running;
@@ -2035,9 +2135,11 @@ function investigationView(workspace) {
      (link.panel===null||link.panel===target.panel));
     dashboards.push({connection:target.grafana,uid:target.uid,panel:target.panel,ref:target.ref,href:discovered?.href});
    }
-   for(const link of report.links)if(link.kind==='grafana'&&link.connection)dashboards.push(link);
+   for(const link of report.links)if(link.kind==='grafana'&&link.connection&&!link.unapproved)dashboards.push(link);
    let checkedDashboards=0;
-   for(const dashboard of dashboards){
+   while(dashboards.length){
+    const index=plannerToggle.checked&&remaining&&depthValue!=='instant'?await v44Pick(scope,search,dashboards,report.sources,signal,log):0;
+    const dashboard=dashboards.splice(index,1)[0];
     const key=dashboard.connection+'|'+dashboard.uid+'|'+dashboard.panel;
     if(visits.has(key)||checkedDashboards>=(depthValue==='deep'?2:1)||!remaining)continue;
     visits.add(key);checkedDashboards++;
@@ -2126,7 +2228,7 @@ function investigationView(workspace) {
  workspace.append(card(field(tr('ინციდენტი ან HTTPS ბმული','Incident or HTTPS URL'),inquiry),
   node('div',{class:'grid'},field('PagerDuty',pd),field(tr('კვლევის სიღრმე','Investigation depth'),depth),
    field(tr('Bridge-ის მოთხოვნების ზღვარი','Bridge call limit'),cap),field(tr('მეტრიკის ფანჯარა','Metric window'),span)),
-  allowBrowser,row(runButton,stop,btn(tr('კავშირების განახლება','Refresh connections'),guard(connect)))),
+  allowBrowser,plannerLabel,row(runButton,stop,btn(tr('კავშირების განახლება','Refresh connections'),guard(connect)))),
   card(node('h3',{},tr('აქტივობა','Live activity')),phase,activity),
   results,card(node('h3',{},tr('მტკიცებულებები','Evidence')),sources),
   card(node('h3',{},tr('აღმოჩენილი ბმულები','Discovered sources')),linkList));
@@ -2194,7 +2296,7 @@ const runValid=value=>objOf(value,['profile','incidents','alerts','current','bas
  (r.priorBreach===null||objOf(r.priorBreach,['id','until'],b=>safeId(b.id)&&safeInt(b.until)))&&safeInt(r.asOf));
 function validOpsData(value,entry) {
  const validators={
-  catalog:sourcesValid,profile:profileValid,run:runValid,
+  catalog:sourcesValid,profile:profileValid,run:runValid,incident_case:incidentCaseValid,
   change:x=>objOf(x,['key','event'],c=>keyValid(c.key)&&changeValid(c.event)&&c.event.source==='operator'),
   context:x=>objOf(x,['target','depth','connection','phase','evidence','gaps','limit','minutes','browser','calls'],c=>
    validResumeTarget(c.target)&&['instant','thinking','deep'].includes(c.depth)&&(!c.connection||safeId(c.connection))&&
@@ -2408,7 +2510,7 @@ async function discoverOperations(scope,signal,progress=()=>{}){
  catalog.partial||=!response.data||signal.aborted||budget<=0||catalog.calls.some(c=>c.code!==200);
  return catalog;
 }
-async function collectOperations(scope,profile,signal,progress=()=>{}){
+async function collectOperations(scope,profile,signal,progress=()=>{},observeSignal=()=>{}){
  if(!profileValid(profile))throw new Error('Invalid service profile');
  const [pager,service]=profile.key.split('/');
  const target=profile.target&&{...profile.target,pager,service,minutes:profile.minutes};
@@ -2435,8 +2537,10 @@ async function collectOperations(scope,profile,signal,progress=()=>{}){
   const data=await consume('ops_signal',target.grafana,{
    pager,service,uid:target.uid,panel:target.panel,ref:target.ref,sha256:target.sha256,minutes:target.minutes,baseline:true
   });
+  observeSignal(data?.truncated?null:data?.current);
   run.current=summarizeSignal(data?.current,profile);
-  for(const evidence of data?.current?.history||[]){
+  for(const evidence of Array.isArray(data?.current?.history)?data.current.history:[]){
+   if(!evidence)continue;
    if(![7,14,21].includes(evidence.days))continue;
    const metric=summarizeSignal(evidence.metric,profile);
    const code=metric?200:opsCode(evidence.code)?evidence.code:'invalid_response';
@@ -2707,6 +2811,516 @@ function operationsView(workspace) {
  refresh();
 }
 
+const incidentDraftTypes = () => [
+ ['jira','Jira'], ['handover',tr('გადაბარება','Shift handover')], ['stakeholder',tr('სტატუსის განახლება','Stakeholder update')],
+ ['postmortem',tr('ინციდენტის შემდგომი მიმოხილვა','Postmortem')]
+];
+let incidentDetailSeed = null;
+let stopIncidentView = null;
+
+const caseIso = ms => new Date(ms).toISOString();
+const caseDate = value => iso(value) ? value : '';
+const caseHref = value => typeof value === 'string' && validResumeTarget(value) && value.startsWith('https:') ? value : '';
+const caseEvent = (at,source,label) => ({at,source,label:safeOpsLabel(label,400)});
+const caseMetric = target => 'Grafana '+target.grafana+' / '+target.uid+' / '+target.panel+' / '+target.ref;
+const caseFresh = (to,now=Date.now()) => to<=now && now-to<=180000;
+const caseFound = (scope,connection,id) => opsRows(scope,'incident_case').find(row=>row.data.connection===connection&&row.data.id===id);
+
+function incidentCaseValid(value) {
+ const textDate=value=>value===''||iso(value);
+ const count=value=>value===null||objOf(value,['from','to','rows'],v=>
+  safeInt(v.from)&&safeInt(v.to)&&v.from<v.to&&listOf(v.rows,20,r=>objOf(r,['provider','failed','total'],x=>
+   textOf(x.provider,80)&&safeInt(x.total)&&safeInt(x.failed,x.total))));
+ return objOf(value,['connection','id','title','service','serviceId','status','created','resolved','href','owner','profile','sourceLinks',
+  'run','events','hypothesis','hold','checks','counts','comparison','gaps','checked','recoveryAt'],c=>
+  safeId(c.connection)&&safeId(c.id)&&textOf(c.title,300)&&textOf(c.service,150)&&(!c.serviceId||safeId(c.serviceId))&&
+  incidentStates.includes(c.status)&&textDate(c.created)&&textDate(c.resolved)&&(!c.href||caseHref(c.href)===c.href)&&
+  textOf(c.owner,100)&&(c.profile===null||profileValid(c.profile))&&
+  listOf(c.sourceLinks,12,l=>objOf(l,['kind','href'],x=>['grafana','jira'].includes(x.kind)&&!!caseHref(x.href)))&&
+  (c.run===null||runValid(c.run))&&listOf(c.events,140,e=>objOf(e,['at','source','label'],x=>
+   iso(x.at)&&['PagerDuty','Grafana','Operator','NOC GPT'].includes(x.source)&&textOf(x.label,400)&&!!x.label))&&
+  textOf(c.hypothesis,600)&&[5,10,15,30,60].includes(c.hold)&&listOf(c.checks,100,r=>
+   objOf(r,['first','last','breach','checked','available'],v=>safeInt(v.first)&&safeInt(v.last)&&v.first<=v.last&&safeInt(v.checked)&&
+    v.last<=v.checked&&typeof v.breach==='boolean'&&typeof v.available==='boolean'))&&
+  count(c.counts)&&count(c.comparison)&&listOf(c.gaps,25,g=>textOf(g,250))&&textDate(c.checked)&&textDate(c.recoveryAt));
+}
+
+function initialIncidentCase(connection,item) {
+ return {connection,id:item.id,title:safeOpsLabel(item.title,300)||item.id,service:safeOpsLabel(item.service,150),
+  serviceId:safeId(item.serviceId) ? item.serviceId : '',status:incidentStates.includes(item.status)?item.status:'unknown',
+  created:caseDate(item.created),resolved:caseDate(item.resolved),href:caseHref(item.href),owner:'',profile:null,
+  sourceLinks:[],run:null,events:[],hypothesis:'',hold:15,checks:[],counts:null,comparison:null,gaps:[],checked:'',recoveryAt:''};
+}
+
+async function updateIncidentCase(scope,seed,update) {
+ const id=await digest(opsLocalId(scope,'incident_case',[seed.connection,seed.id]));
+ let saved;
+ await commit(workspace=>{
+  const index=workspace.operations.findIndex(row=>row.id===id);
+  const existing=workspace.operations[index];
+  if(existing&&(existing.kind!=='incident_case'||existing.platform!==scope))throw new Error('Incident record identity conflict');
+  saved=structuredClone(existing?.data||seed);
+  update(saved);
+  const record={id,platform:scope,kind:'incident_case',updated:time(),data:saved};
+  if(existing)workspace.operations[index]=record;
+  else workspace.operations.push(record);
+ });
+ return saved;
+}
+
+function incidentEvents(existing,added) {
+ const key=e=>JSON.stringify([e.at,e.source,e.label]);
+ return [...new Map([...existing,...added].filter(e=>e.label).map(e=>[key(e),e])).values()]
+  .sort((a,b)=>Date.parse(a.at)-Date.parse(b.at)).slice(-140);
+}
+
+function incidentProfile(scope,incident) {
+ const profiles=opsRows(scope,'profile').map(row=>row.data);
+ const catalog=opsRows(scope,'catalog').at(-1)?.data;
+ let serviceId=incident.serviceId;
+ if(!serviceId&&incident.service){
+  const matches=(catalog?.services||[]).filter(s=>s.key.startsWith(incident.connection+'/')&&norm(s.label)===norm(incident.service));
+  if(matches.length===1)serviceId=matches[0].key.split('/')[1];
+ }
+ return serviceId ? profiles.find(p=>p.key===serviceKey(incident.connection,serviceId))||null : null;
+}
+
+function approvedIncidentProfile(scope,incident) {
+ const profile=incidentProfile(scope,incident);
+ const bindings=opsRows(scope,'catalog').at(-1)?.data.bindings||[];
+ if(!profile?.target||!bindings.some(b=>b.key===profile.key&&sameOpsTarget(b.target,profile.target)))return null;
+ return profile;
+}
+
+function incidentCounts(raw,window) {
+ if(!raw||!window||raw.truncated||raw.snapshotOnly||raw.hasPanelTransformations||raw.aggregateRows?.truncated)return null;
+ const records=raw.aggregateRows?.rows;
+ if(!Array.isArray(records)||records.length===0||records.length>20)return null;
+ const rows=[];
+ const seen=new Set();
+ for(const record of records){
+  if(!record||!safeInt(record.total_attempts)||!safeInt(record.failed_attempts,record.total_attempts))return null;
+  const provider=safeOpsLabel(record.provider,80);
+  const key=norm(provider);
+  if(seen.has(key))return null;
+  seen.add(key);
+  rows.push({provider,failed:record.failed_attempts,total:record.total_attempts});
+ }
+ return {from:window.from,to:window.to,rows};
+}
+
+function incidentRawWindow(raw,profile,asOf) {
+ if(!raw||raw.truncated||raw.snapshotOnly||raw.hasPanelTransformations||!safeInt(raw.from)||!safeInt(raw.to)||
+    raw.to-raw.from!==profile.minutes*60000||raw.to>asOf)return null;
+ const target=profile.target;
+ if((raw.uid!=null&&raw.uid!==target.uid)||(raw.panel!=null&&raw.panel!==target.panel)||
+    (raw.ref!=null&&raw.ref!==target.ref))return null;
+ return raw;
+}
+
+function incidentObservation(raw,profile,asOf) {
+ const unavailable={first:0,last:0,checked:asOf,breach:false,available:false};
+ const metric=summarizeSignal(incidentRawWindow(raw,profile,asOf),profile);
+ if(!metricHasCoverage(metric,profile)||!caseFresh(metric.to,asOf))return unavailable;
+ const times=raw.series[0].map(point=>point[0]);
+ return {first:Math.min(...times),last:Math.max(...times),checked:asOf,breach:metric.breaches>0,available:true};
+}
+
+function incidentRecovery(incident,now=Date.now()) {
+ const last=incident.checks.at(-1);
+ const unknown={state:'unknown',minutes:0};
+ if(!incident.profile||incident.profile.signal!=='customer'||!last)return unknown;
+ if(!last.available||!caseFresh(last.checked,now)||!caseFresh(last.last,now))return {state:'observing',minutes:0};
+ if(last.breach)return {state:'unhealthy',minutes:0};
+ const started=Date.parse(incident.created);
+ if(!Number.isFinite(started))return {state:'observing',minutes:0};
+ const observations=incident.checks.filter(check=>check.available&&check.first>=started);
+ const breach=observations.findLast(check=>check.breach);
+ if(!breach)return {state:'normal_without_prior_breach',minutes:0};
+ let since=last.first;
+ if(since<=breach.last)return {state:'observing',minutes:0};
+ for(let index=incident.checks.length-2;index>=0;index--){
+  const check=incident.checks[index];
+  if(!check.available||check.breach||check.first<=breach.last||since-check.last>incident.profile.maxGap)break;
+  since=Math.min(since,check.first);
+ }
+ const elapsed=last.last-since;
+ return {state:elapsed>=incident.hold*60000?'verified':'observing',minutes:Math.floor(elapsed/60000)};
+}
+
+function applyIncidentObservation(incident,profile,raw,asOf) {
+ if(!incident.profile||profileFingerprint(incident.profile)!==profileFingerprint(profile)){
+  incident.checks=[];incident.recoveryAt='';
+ }
+ incident.profile=profile;
+ const check=incidentObservation(raw,profile,asOf);
+ if(check.breach)incident.recoveryAt='';
+ incident.checks=[...incident.checks,check].sort((a,b)=>a.checked-b.checked).slice(-100);
+ if(!incident.recoveryAt&&incidentRecovery(incident,asOf).state==='verified'){
+  incident.recoveryAt=caseIso(check.last);
+  incident.events=incidentEvents(incident.events,[caseEvent(incident.recoveryAt,'NOC GPT',
+   tr('აღდგენა დადასტურდა დამტკიცებული მეტრიკით','Recovery verified on the configured customer signal'))]);
+ }
+ const window=incidentRawWindow(raw,profile,asOf);
+ incident.counts=profile.signal==='customer'&&window&&caseFresh(window.to,asOf)?incidentCounts(raw,window):null;
+ incident.comparison=null;
+ if(incident.counts&&Array.isArray(raw.history)){
+  for(const days of [7,14,21]){
+   const candidate=raw.history.find(h=>h?.days===days&&(!h.code||h.code===200))?.metric;
+   const compared=incidentRawWindow(candidate,profile,asOf);
+   if(compared&&compared.from===window.from-days*86400000&&compared.to===window.to-days*86400000){
+    incident.comparison=incidentCounts(candidate,compared);
+    if(incident.comparison)break;
+   }
+  }
+ }
+}
+
+async function queryIncidentCounts(scope,profile,signal) {
+ const {grafana,uid,panel,ref}=profile.target;
+ try{
+  const optional=AbortSignal.any([signal,AbortSignal.timeout(5000)]);
+  const data=await bridgeCall('dashboard_context',scope,grafana,{uid,panel,ref,created:'',minutes:profile.minutes,baseline:true},optional);
+  const now=Date.now();
+  const exact=metric=>metric?.uid===uid&&metric.panel===panel&&metric.ref===ref?incidentRawWindow(metric,profile,now):null;
+  const current=exact(data?.metric);
+  if(!current||!caseFresh(current.to,now))return null;
+  const counts=incidentCounts(current,current);
+  if(!counts)return null;
+  const baseline=exact(data.baseline);
+  const comparison=baseline&&baseline.from===current.from-86400000&&baseline.to===current.to-86400000?
+   incidentCounts(baseline,baseline):null;
+  return {counts,comparison};
+ }catch(error){
+  signal.throwIfAborted();
+  return null;
+ }
+}
+
+async function triageIncident(scope,seed,signal,progress=()=>{}) {
+ const observed=structuredClone(seed);
+ const events=[],gaps=[];
+ let context=null;
+ try{
+  context=await bridgeCall('incident_context',scope,seed.connection,{id:seed.id,depth:'instant'},signal);
+  if(context?.incident?.id!==seed.id)throw new Error('PagerDuty incident identity mismatch');
+  const item=context.incident;
+  Object.assign(observed,initialIncidentCase(seed.connection,item));
+  observed.serviceId=safeId(item.serviceId)?item.serviceId:seed.serviceId;
+  observed.service=observed.service||seed.service;
+  observed.created=observed.created||seed.created;
+  observed.resolved=observed.resolved||seed.resolved;
+  observed.href=caseHref(item.href)||seed.href;
+  observed.sourceLinks=(Array.isArray(context.links)?context.links:[]).filter(link=>link&&!link.unapproved&&
+   ['grafana','jira'].includes(link.kind)&&caseHref(link.href)).slice(0,12).map(({kind,href})=>({kind,href:caseHref(href)}));
+  for(const entry of Array.isArray(context.timeline)?context.timeline.slice(0,60):[]){
+   if(caseDate(entry?.timestamp)&&entry.text)events.push(caseEvent(entry.timestamp,'PagerDuty',entry.text));
+  }
+  for(const fact of Array.isArray(context.facts)?context.facts.slice(0,20):[]){
+   if(caseDate(fact?.timestamp)&&fact.text)events.push(caseEvent(fact.timestamp,'PagerDuty',fact.text));
+  }
+  const ack=caseDate(item.acknowledgedAt||item.acknowledged);
+  if(ack)events.push(caseEvent(ack,'PagerDuty',tr('ინციდენტი მიღებულია','Incident acknowledged')));
+  else if(item.status==='acknowledged'&&seed.status!=='acknowledged')
+   events.push(caseEvent(time(),'PagerDuty',tr('დაფიქსირდა მიღებული სტატუსი','Observed acknowledged status')));
+  if(Array.isArray(context.gaps))gaps.push(...context.gaps.slice(0,10));
+ }catch(error){
+  signal.throwIfAborted();
+  context=null;
+  gaps.push(tr('PagerDuty-ის მიმდინარე მონაცემები მიუწვდომელია','Could not refresh PagerDuty')+' · '+error.message);
+ }
+ const registered=incidentProfile(scope,observed);
+ const profile=approvedIncidentProfile(scope,observed);
+ let run=null,raw=null,countEvidence=null;
+ if(profile){
+  run=await collectOperations(scope,profile,signal,progress,current=>{raw=current;});
+  const window=incidentRawWindow(raw,profile,Date.now());
+  if(profile.signal==='customer'&&(!window||!caseFresh(window.to)||!incidentCounts(raw,window)))
+   countEvidence=await queryIncidentCounts(scope,profile,signal);
+  if(run.partial)gaps.push(tr('წყაროების დაფარვა ნაწილობრივია','Evidence collection returned partial coverage'));
+  for(const call of run.calls.filter(c=>c.code!==200))gaps.push(call.kind+' · '+call.code);
+  for(const change of run.changes.filter(c=>c.ms>=Date.parse(observed.created))){
+   events.push(caseEvent(caseIso(change.ms),change.source==='grafana'?'Grafana':'Operator',change.kind+' · '+change.id));
+  }
+ }else gaps.push(tr('Operations-ში სერვისს მიაბით დამტკიცებული Grafana მეტრიკა',
+  'Bind an approved Grafana signal to the service in Operations'));
+ signal.throwIfAborted();
+ const asOf=Date.now();
+ return updateIncidentCase(scope,seed,current=>{
+  if(context){
+   for(const field of ['title','service','serviceId','status','created','resolved','href','sourceLinks'])current[field]=observed[field];
+  }
+  current.owner=registered?.team||'';
+  current.checked=caseIso(asOf);
+  current.gaps=[...new Set(gaps.map(g=>safeOpsLabel(g,250)).filter(Boolean))].slice(0,25);
+  current.run=run;
+  if(profile){
+   applyIncidentObservation(current,profile,raw,asOf);
+   if(!current.counts&&countEvidence)Object.assign(current,countEvidence);
+  }else Object.assign(current,{profile:null,checks:[],counts:null,comparison:null,recoveryAt:''});
+  events.push(caseEvent(current.checked,'NOC GPT',tr('ტრიაჟის შემოწმება დასრულდა','Triage check completed')));
+  current.events=incidentEvents(current.events,events);
+ });
+}
+
+async function verifyIncidentRecovery(scope,incident,signal) {
+ const profile=approvedIncidentProfile(scope,incident);
+ if(!profile||profile.signal!=='customer')throw new Error(tr('საჭიროა დამტკიცებული მომხმარებლის მეტრიკა','An approved customer-journey signal is required'));
+ const [pager,service]=profile.key.split('/');
+ const {grafana,uid,panel,ref,sha256}=profile.target;
+ const {data}=await requestOps('ops_signal',scope,grafana,{pager,service,uid,panel,ref,sha256,minutes:profile.minutes,baseline:true},signal);
+ signal.throwIfAborted();
+ const asOf=Date.now();
+ return updateIncidentCase(scope,incident,current=>{
+  const previousCounts=current.counts,previousComparison=current.comparison;
+  const sameProfile=current.profile&&profileFingerprint(current.profile)===profileFingerprint(profile);
+  applyIncidentObservation(current,profile,data?.truncated?null:data?.current,asOf);
+  if(!current.counts&&sameProfile&&previousCounts&&caseFresh(previousCounts.to,asOf)){
+   current.counts=previousCounts;current.comparison=previousComparison;
+  }
+  if(!current.checks.at(-1).available){
+   const gap=tr('აღდგენის მონაცემები არ მოვიდა ან დაფარვა არასაკმარისია','Recovery signal is unavailable or has insufficient coverage');
+   current.gaps=[gap,...current.gaps.filter(item=>item!==gap)].slice(0,25);
+  }
+ });
+}
+
+function suggestNextCheck(incident,now=Date.now()) {
+ if(!incident.checked)return tr('გაუშვით ტრიაჟი','Run triage to refresh PagerDuty and collect approved telemetry.');
+ if(!incident.profile?.target)return tr('Operations-ში გადაამოწმეთ სერვისის მიბმა','Verify the PagerDuty service mapping and bind its approved Grafana signal in Operations.');
+ if(incident.profile.signal!=='customer')return tr('შეამოწმეთ მომხმარებლის გზის დამტკიცებული მეტრიკა','Check the service’s approved customer-journey signal to establish impact.');
+ const recovery=incidentRecovery(incident,now);
+ if(recovery.state==='verified')return tr('გადაამოწმეთ და მოამზადეთ საბოლოო განახლება','Review the evidence and draft the final update.');
+ if(incident.counts&&caseFresh(incident.counts.to,now)){
+  const affected=incident.counts.rows.filter(r=>r.provider&&r.failed>0).sort((a,b)=>b.failed-a.failed);
+  if(affected.length&&recovery.state==='unhealthy')return tr('გადაამოწმეთ პროვაიდერის დამტკიცებული პანელი','Check the approved provider breakdown for')+' '+affected[0].provider+'.';
+ }
+ if(recovery.state==='unhealthy')return tr('შეადარეთ დარღვევა ცვლილებებს და Runbook-ს','Compare the breach window with service changes and the runbook.');
+ return tr('ხელახლა შეამოწმეთ დამტკიცებული მეტრიკა','Recheck the approved customer signal and review any telemetry gaps.');
+}
+
+function incidentImpactLines(incident,now=Date.now()) {
+ const counts=incident.counts;
+ if(!counts||!caseFresh(counts.to,now))return [];
+ const rate=r=>r.total ? ' ('+(100*(r.failed/r.total)).toFixed(2)+'%)' : ' · '+tr('მონაცემების გარეშე','no traffic');
+ const line=r=>r.failed+' / '+r.total+rate(r);
+ return [
+  tr('წარუმატებელი / ყველა მცდელობა','Failed / total attempts')+' · '+caseIso(counts.from)+' → '+caseIso(counts.to)+' [G1]',
+  ...counts.rows.map(r=>{
+   const baseline=incident.comparison?.rows.find(b=>norm(b.provider)===norm(r.provider));
+   return (r.provider||tr('მეტრიკის საერთო დიაპაზონი','All attempts in query scope'))+' · '+line(r)+
+    (baseline?' · '+tr('შედარება','comparison')+' '+line(baseline):'');
+  }),
+  ...(incident.comparison?[tr('შედარების ფანჯარა','Comparison window')+' · '+caseIso(incident.comparison.from)+' → '+caseIso(incident.comparison.to)+' [G1]']:[])
+ ];
+}
+
+function incidentTimeline(incident) {
+ return incidentEvents(incident.events,[
+  ...(incident.created?[caseEvent(incident.created,'PagerDuty',tr('ინციდენტი დაიწყო','Incident triggered'))]:[]),
+  ...(incident.resolved?[caseEvent(incident.resolved,'PagerDuty',tr('PagerDuty-ში დახურულია','Incident resolved in PagerDuty'))]:[])
+ ]);
+}
+
+function incidentSources(scope,incident) {
+ const book=state.docs.find(doc=>doc.platform===scope&&doc.id===(incident.profile||incidentProfile(scope,incident))?.proof);
+ return [
+  {id:'P1',label:'PagerDuty '+incident.connection+' / '+incident.id,href:incident.href},
+  ...(incident.profile?.target?[{id:'G1',label:caseMetric(incident.profile.target),
+   href:incident.sourceLinks.find(l=>l.kind==='grafana'&&new URL(l.href).pathname.split('/').includes(incident.profile.target.uid))?.href||''}]:[]),
+  ...(book?[{id:'R1',label:'Runbook '+book.title+' · v'+book.edition,book}]:[])
+ ];
+}
+
+function draftIncidentUpdate(scope,incident,audience,now=Date.now()) {
+ const recovery=incidentRecovery(incident,now);
+ const latest=incident.checks.at(-1);
+ const signal=latest?.available&&caseFresh(latest.last,now);
+ const counts=incidentImpactLines(incident,now);
+ const sources=incidentSources(scope,incident);
+ const lines=[
+  (incidentDraftTypes().find(([key])=>key===audience)?.[1]||'Jira')+' · '+scope+' · '+incident.title,
+  'PagerDuty · '+statusName(incident.status)+' [P1]',
+  ...(incident.checked?[tr('ბოლო ტრიაჟი','Last triage')+' · '+incident.checked]:[]),
+  ...(incident.created?[tr('დაწყება','Started')+' · '+incident.created+' [P1]']:[]),
+  ...(incident.resolved?[tr('PagerDuty-ში დახურვა','PagerDuty resolved')+' · '+incident.resolved+' [P1]']:[]),
+  tr('პასუხისმგებელი გუნდი','Owning team')+' · '+(incident.owner||tr('უცნობია','Unknown'))+
+   (incident.owner&&sources.some(s=>s.id==='R1')?' [R1]':''),
+  ...(counts.length?counts:[tr('დაზარალებული მცდელობების რაოდენობა უცნობია','Affected attempt count is unknown')]),
+  tr('ტექნიკური აღდგენა','Technical recovery')+' · '+localized(recoveryText,recovery.state)+(signal?' [G1]':''),
+  ...(incident.recoveryAt?[tr('ბოლო დადასტურებული აღდგენა','Last verified recovery')+' · '+incident.recoveryAt+' [G1]']:[])
+ ];
+ if(audience!=='stakeholder'){
+  if(incident.hypothesis)lines.push(tr('ოპერატორის სამუშაო ჰიპოთეზა','Operator working hypothesis')+' · '+incident.hypothesis);
+  if(signal)lines.push(tr('ბოლო ნიმუში','Latest sample')+' · '+caseIso(latest.last)+' [G1]');
+  const events=incidentTimeline(incident).slice(audience==='postmortem'?-35:-6);
+  if(events.length)lines.push(tr('ქრონოლოგია','Timeline'),...events.map(e=>e.at+' · '+e.label+' ['+
+   (e.source==='PagerDuty'?'P1':e.source==='Grafana'?'G1':e.source)+']'));
+  if(incident.gaps.length)lines.push(tr('მონაცემთა ხარვეზები','Evidence gaps'),...incident.gaps);
+ }
+ if(audience==='postmortem')lines.push(tr('გამომწვევი მიზეზი და შემდგომი დავალებები გადასამოწმებელია','Root cause and follow-up ownership require review.'));
+ lines.push(tr('შემდეგი შემოწმება','Next check')+' · '+suggestNextCheck(incident,now));
+ lines.push(...sources.filter(s=>audience!=='stakeholder'||s.id!=='R1').map(s=>'['+s.id+'] '+s.label+(s.href?' · '+s.href:'')));
+ return lines.join('\n');
+}
+
+function openIncidentDetail(scope,connection,item) {
+ if(!safeId(connection)||!safeId(item.id)||platform!==scope)return;
+ incidentDetailSeed={scope,seed:initialIncidentCase(connection,item)};
+ navigate('incidentDetail');
+}
+
+function incidentDetailView(workspace) {
+ const entry=incidentDetailSeed;
+ if(!entry||entry.scope!==platform){
+  workspace.append(btn(tr('ინციდენტების სია','Back to incidents'),()=>navigate('incidents')));
+  return;
+ }
+ const {scope,seed}=entry;
+ let incident=caseFound(scope,seed.connection,seed.id)?.data||seed;
+ let controller=null,watchEnd=0,watchTimer,clockTimer,nextCheck=0,disposed=false,watchChecking=false;
+ const status=node('p',{role:'status',class:'muted'}), overview=node('div',{}), evidence=node('div',{});
+ const output=resultArea(), recoveryStatus=node('p',{}), impact=node('div',{}), next=node('p',{}), timeline=node('ol',{});
+ const hypothesis=area(incident.hypothesis,{maxlength:600,rows:2}), note=area('',{maxlength:400,rows:2});
+ const hold=choose([5,10,15,30,60].map(n=>[String(n),n+' min']),String(incident.hold),'Recovery hold');
+ const audience=choose(incidentDraftTypes(),'jira','Draft audience');
+ const watch=btn(tr('აღდგენის დაკვირვება','Start recovery watch'),()=>void startWatch(),'primary');
+ const stop=btn(tr('შეჩერება','Stop watch'),()=>{stopWatch();if(watchChecking)controller?.abort();refresh();});
+ const cancel=btn(word('cancel'),()=>{stopWatch();controller?.abort();refresh();});
+ const copy=btn(tr('მონახაზის კოპირება','Copy draft'),guard(()=>clipboard(output.value)));
+ copy.disabled=true;
+ const triage=btn(tr('ინციდენტის ტრიაჟი','Triage incident'),()=>run(signal=>triageIncident(scope,incident,signal,step=>{status.textContent=step;})),'primary');
+ const checkNow=btn(tr('ახლავე შემოწმება','Check recovery now'),()=>run(signal=>verifyIncidentRecovery(scope,incident,signal)));
+ const save=btn(word('save'),guard(()=>saveNotes()));
+ const saveHold=btn(tr('პერიოდის შენახვა','Save recovery policy'),guard(async()=>{
+  const minutes=Number(hold.value);
+  incident=await updateIncidentCase(scope,incident,current=>{
+   if(current.hold===minutes)return;
+   current.hold=minutes;
+   current.recoveryAt='';
+  });
+  status.textContent=tr('აღდგენის წესი შენახულია','Recovery policy saved');
+  refresh();
+ }));
+ const charts=v42IncidentCharts(scope,seed);
+ const refresh=()=>{
+  if(disposed)return;
+  const sources=incidentSources(scope,incident), checked=incident.checked;
+  const profile=approvedIncidentProfile(scope,incident);
+  const recovery=incidentRecovery(incident);
+  const impactLines=incidentImpactLines(incident);
+  const observation=incident.checks.at(-1);
+  const stats=incident.run?.current;
+  const baseline=stats?calculateHistoricalBaseline(incident.run.profile,stats,incident.run.baselines):null;
+  const affected=observation?.available&&incident.profile?.signal==='customer'&&caseFresh(observation.last);
+  const lastSample=observation?.available?caseIso(observation.last):'';
+  replace(overview,card(node('h2',{},incident.title),
+   row(pill(statusName(incident.status)),node('span',{},scope+' · '+incident.service+' · '+incident.id),openSource(incident.href)),
+   node('p',{},tr('პასუხისმგებელი გუნდი','Owning team')+' · '+(incident.owner||tr('უცნობია','Unknown'))),
+   checked?node('p',{class:'muted'},tr('ტრიაჟი','Last triage')+' · '+checked):null));
+  replace(impact,...(impactLines.length?impactLines.map(line=>node('p',{},line)):[
+   node('p',{},tr('დაზარალებული მცდელობების რაოდენობა უცნობია','Affected attempt count is unknown.')),
+   node('p',{class:'muted'},tr('დამტკიცებულ ცხრილს სჭირდება failed_attempts და total_attempts, provider არჩევითია.',
+    'The approved query can report window totals in failed_attempts and total_attempts, with an optional provider column.'))]));
+  if(affected)impact.append(node('p',{},observation.breach?tr('მომხმარებლის მეტრიკის ზღვარი დარღვეულია [G1]','Customer signal breached [G1]'):
+   tr('მომხმარებლის უახლეს მეტრიკაში დარღვევა არ ჩანს [G1]','No threshold breach in the latest customer signal [G1]')));
+  recoveryStatus.textContent=localized(recoveryText,recovery.state)+' · '+tr('ჯანმრთელი პერიოდი','Observed healthy time')+' '+recovery.minutes+' / '+incident.hold+' min'+
+   (lastSample?' · '+tr('ბოლო ნიმუში','Latest sample')+' '+lastSample:'')+
+   (incident.recoveryAt?' · '+tr('ბოლო დადასტურებული აღდგენა','Last verified recovery')+' '+incident.recoveryAt:'');
+  next.textContent=suggestNextCheck(incident)+(nextCheck?' · '+tr('მომდევნო ავტომატური შემოწმება','Next automatic check')+' '+caseIso(nextCheck):'');
+  replace(timeline,...incidentTimeline(incident).slice().reverse().map(e=>node('li',{},e.at+' · '+e.source+' · '+e.label)));
+  replace(evidence,...sources.map(s=>row(node('span',{},'['+s.id+'] '+s.label),openSource(s.href),
+   s.book?btn(tr('Runbook-ის ნახვა','View runbook'),()=>modal(s.book.title,node('pre',{},s.book.body),tr('დახურვა','Close'),()=>true)):null)),
+   ...incident.sourceLinks.filter(l=>l.kind==='jira').map(l=>row(node('span',{},'Jira'),openSource(l.href))),
+   stats?node('p',{},'[G1] '+caseIso(stats.from)+' → '+caseIso(stats.to)+' · '+tr('ნიმუშები','Samples')+' '+stats.n+
+    ' · '+tr('საშუალო','Mean')+' '+Number(stats.avg.toPrecision(6))+' '+incident.run.profile.unit):null,
+   baseline?.status==='compared'?node('p',{},'[G1] '+tr('ისტორიული მედიანა','Historical median')+' '+Number(baseline.median.toPrecision(6))+
+    ' · '+tr('შედარებადი ფანჯრები','Matching windows')+' '+baseline.weights):null,
+   ...incident.gaps.map(gap=>node('p',{class:'muted'},gap)));
+  triage.disabled=!!controller;checkNow.disabled=!!controller||profile?.signal!=='customer';
+  watch.disabled=!!controller||!!watchEnd||profile?.signal!=='customer';
+  stop.disabled=!watchEnd;cancel.disabled=!controller;save.disabled=!!controller;saveHold.disabled=!!controller;
+ };
+ function stopWatch(){
+  clearTimeout(watchTimer);watchEnd=0;nextCheck=0;
+ }
+ async function checkWatch(){
+  watchChecking=true;
+  try{await run(signal=>verifyIncidentRecovery(scope,incident,signal));}
+  finally{watchChecking=false;}
+ }
+ async function run(operation){
+  if(controller||disposed)return;
+  controller=new AbortController();
+  const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(55000)]);
+  status.textContent=tr('მტკიცებულებების შემოწმება…','Checking evidence…');
+  refresh();
+  try{
+   incident=await operation(signal);
+   if(!disposed)status.textContent=tr('შემოწმება შენახულია','Check saved');
+  }catch(error){
+   if(!disposed)status.textContent=safeOpsLabel(error.message,250);
+  }finally{
+   controller=null;
+   refresh();
+  }
+ }
+ async function saveNotes(){
+  const hypothesisText=safeOpsLabel(hypothesis.value,600);
+  const noteText=safeOpsLabel(note.value,400);
+  incident=await updateIncidentCase(scope,incident,current=>{
+   current.hypothesis=hypothesisText;
+   if(noteText)current.events=incidentEvents(current.events,[caseEvent(time(),'Operator',noteText)]);
+  });
+  note.value='';
+  status.textContent=tr('ჩანაწერი შენახულია','Incident note saved');
+  refresh();
+ }
+ function schedule(){
+  if(disposed||!watchEnd)return;
+  const now=Date.now();
+  if(now>=watchEnd){
+   stopWatch();status.textContent=tr('აღდგენის დაკვირვება დასრულდა','Recovery watch ended');refresh();return;
+  }
+  nextCheck=Math.min(now+60000,watchEnd);
+  watchTimer=setTimeout(async()=>{
+   if(Date.now()<watchEnd&&!controller)await checkWatch();
+   schedule();
+  },nextCheck-now);
+  refresh();
+ }
+ async function startWatch(){
+  watchEnd=Date.now()+3600000;
+  await checkWatch();
+  schedule();
+ }
+ stopIncidentView=()=>{
+  disposed=true;stopWatch();clearInterval(clockTimer);controller?.abort();
+ };
+ workspace.append(row(btn(tr('ინციდენტების სია','Back to incidents'),()=>navigate('incidents')),
+  btn(tr('Operations-ის გახსნა','Open Operations'),()=>navigate('operations'))),overview,
+  card(row(triage,cancel),status,next,node('h3',{},tr('მომხმარებელზე გავლენა','Customer impact')),impact),
+  card(node('h3',{},tr('ტექნიკური აღდგენა','Technical recovery')),recoveryStatus,row(field(tr('ჯანმრთელი პერიოდი','Required healthy time'),hold),saveHold),
+   row(checkNow,watch,stop),node('p',{class:'muted'},tr('დაკვირვება ამ გვერდზე ერთ საათამდე გრძელდება; Chrome-მა შესაძლოა ფონური ტაიმერი შეანელოს.','Watch attempts once a minute for up to one hour while this view remains open. Chrome may throttle background timers.'))),
+  card(node('h3',{},tr('მტკიცებულებები','Evidence')),evidence,charts),
+  card(node('h3',{},tr('ინციდენტის ქრონოლოგია','Incident timeline')),timeline,
+   field(tr('სამუშაო ჰიპოთეზა','Working hypothesis'),hypothesis),field(tr('მოქმედება ან დაკვირვება','Action or observation'),note),save),
+  card(node('h3',{},tr('დადასტურებული ცოდნის შენახვა','Save confirmed knowledge')),
+   btn(tr('დადასტურებული Root Cause / Resolution','Confirm root cause / resolution'),()=>{
+    const root=area('',{maxlength:4000}),resolution=area('',{maxlength:4000}),proof=area('',{maxlength:4000});
+    modal(tr('ინჟინრის მიერ დადასტურებული ცოდნა','Engineer-confirmed knowledge'),[field('Root cause',root),field('Resolution',resolution),field('Evidence / source references',proof)],word('save'),async()=>{
+     if(!root.value.trim()||!resolution.value.trim()||!proof.value.trim())fail('სამივე ველი აუცილებელია','All three fields are required');
+     const id=await digest('v44-confirmed|'+scope+'|'+incident.connection+'|'+incident.id);
+     await commit(data=>{const record={id,platform:scope,title:clean(redact(incident.title),300),body:clean(redact('Operator-confirmed root cause (not independently verified by AI):\n'+root.value+'\nResolution:\n'+resolution.value+'\nEvidence:\n'+proof.value)),service:clean(incident.service,100),provider:'',status:incident.status,started:incident.created||'',updated:time(),source:clean('Operator-confirmed / '+incident.id,150)};data.incidents=data.incidents.filter(r=>r.id!==id);data.incidents.push(record);});
+     notice(tr('ცოდნის ბაზა განახლდა','Knowledge base updated'));
+    });
+   })),
+  card(node('h3',{},tr('ინციდენტის განახლება','Incident update')),row(field(tr('აუდიტორია','Audience'),audience),
+   btn(tr('მონახაზის მომზადება','Generate draft'),()=>{output.value=draftIncidentUpdate(scope,incident,audience.value);copy.disabled=false;},'primary'),copy),output));
+ clockTimer=setInterval(refresh,30000);
+ refresh();
+}
+
 function compareWindows(current,baseline){
  const now=statistics(current),past=statistics(baseline);
  if(!now||!past)throw new Error(tr('ორივე ინტერვალს სჭირდება რიცხვითი მონაცემები','Both windows require numeric samples'));
@@ -2841,7 +3455,7 @@ function backupTool(workspace){
 }
 async function lockVault(){
  if(!vaultKey)return;
- pending?.controller.abort();await saving;
+ pending?.controller.abort();stopIncidentView?.();incidentDetailSeed=null;await saving;
  for(const provider of Object.keys(credentials))credentials[provider]='';
  vaultKey=null;locked=true;state=empty();indexes.clear();clearRetrievalWorker();live.clear();monitoring.clear();selectedChat='';draft='';attachmentEvidence=null;
  releaseImages();if($('dialog').open)$('dialog').close();render();
