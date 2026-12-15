@@ -1,0 +1,52 @@
+name: Deploy NOC GPT to GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/configure-pages@v6
+      - name: Stage the public application
+        run: |
+          test -s index.html
+          mkdir -p _site
+          test -s vendor/pdfjs/build/pdf.worker.min.mjs
+          test -s vendor/ocr/lang/kat.traineddata.gz
+          cp index.html _site/index.html
+          cp -R vendor _site/vendor
+          touch _site/.nojekyll
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          name: github-pages
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: publish
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages
