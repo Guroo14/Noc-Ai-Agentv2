@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-uGjKzlyFa+TmzISTJ47HRP75v61OFvbg9FsHhRRj0TM=' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src 'self' blob:; font-src 'self' blob:; img-src blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'">
-<title>NOC GPT V4.0 · Unified Intelligence Edition</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9GcGWItBUtOsBzNTUwsjakGyj0b2jMzYNx9r51mrxio=' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src 'self' blob:; font-src 'self' blob:; img-src blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>NOC GPT V4.0.2 · Unified Intelligence Edition</title>
 <style>
 :root{color-scheme:dark;--bg:#0e0e13;--rail:#131318;--panel:#17171f;--hover:#21212c;--line:#2a2933;--ink:#f2f0f6;--muted:#aaa7b7;--accent:#ff5475;--rose:#351b28;--good:#6adaac;--shadow:#0007}
 :root[data-theme="light"]{color-scheme:light;--bg:#f9f7fa;--rail:#f0edf2;--panel:#fff;--hover:#f3edf4;--line:#ded8e2;--ink:#251b29;--muted:#61566b;--accent:#a82148;--rose:#f7dce7;--good:#216a51;--shadow:#280e2520}
@@ -20,7 +20,7 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 <body>
 <div class="app" id="app">
 <aside id="sidebar" aria-label="NOC GPT">
-<div class="brand"><span class="mark" aria-hidden="true">◈</span><div><strong>NOC GPT</strong><small>V4.0 UNIFIED INTELLIGENCE</small></div></div>
+<div class="brand"><span class="mark" aria-hidden="true">◈</span><div><strong>NOC GPT</strong><small>V4.0.2 UNIFIED INTELLIGENCE</small></div></div>
 <button class="primary" id="newChat"></button>
 <nav class="nav" id="nav"></nav>
 <div class="history"><input id="chatSearch" type="search"><div id="history"></div></div>
@@ -1253,7 +1253,7 @@ async function makeDoc(scope,title,body,meta,id=uuid(),edition='1'){
  return {id,platform:scope,title:clean(redact(title),200),body:bounded,...meta,updated:time(),hash:await digest(bounded),edition};
 }
 function documentEditor(record){
- const scope=platform,title=input(record?.title||'',{maxlength:200});
+ const scope=record?.platform||platform,title=input(record?.title||'',{maxlength:200});
  const body=area(record?.body||'',{maxlength:limits.text,rows:12});
  const labels=metadata(record);
  modal(record?tr('Runbook-ის რედაქტირება','Edit runbook'):tr('ახალი Runbook','New runbook'),
@@ -1347,9 +1347,15 @@ async function importText(file,extraction){
  if(text.length>limits.text)fail('ტექსტი ზედმეტად გრძელია. დაყავით ფაილი.','Extracted text exceeds the limit. Split the file.');
  return text;
 }
+function libraryRecords(docs,scope,query='',provider='',service=''){
+ const words=norm(query).split(/\s+/).filter(Boolean);
+ return docs.filter(d=> (!scope||d.platform===scope)&&(!provider||norm(provider)===norm(d.provider))&&(!service||norm(service)===norm(d.service))&&(!words.length||words.every(w=>norm([d.title,d.id,d.platform,d.service,d.provider,d.alert,d.direction,d.body].join(' ')).includes(w))));
+}
 function runbookView(workspace){
- heading(workspace,'Runbook-ები','Runbooks',tr('მოძებნეთ და მართეთ ამ პლატფორმის ადგილობრივი ინსტრუქციები.','Search and manage local procedures for this platform.'));
- const docs=valuesOf('docs'),scope=platform;
+ heading(workspace,'Runbook-ები','Runbooks',tr('საერთო ადგილობრივი ბიბლიოთეკა. AI კვლევა კვლავ არჩეული პლატფორმით იზოლირებულია.','Local library across platforms. AI investigations remain platform-scoped.'));
+ const docs=state.docs,scope=platform;
+ const libraryScope=choose([['',tr('ყველა პლატფორმა','All platforms')],...state.platforms.map(p=>[p,p+' ('+docs.filter(d=>d.platform===p).length+')'])],'',tr('ბიბლიოთეკის პლატფორმა','Library platform'));
+ let visibleLimit=100;
  const search=searchBox(tr('მოძებნეთ სათაური, ალერტი ან სიმპტომი','Search title, alert, or symptom'));
  const provider=input('',{placeholder:word('provider'),'aria-label':word('provider')});
  const service=input('',{placeholder:word('service'),'aria-label':word('service')});
@@ -1397,24 +1403,22 @@ function runbookView(workspace){
   });
  }));
  const draw=()=>{
-  const query=search.value.trim(),filters={platform:scope,provider:provider.value.trim(),service:service.value.trim()};
-  const matches=query?rank(docs,query,filters,50):null;
-  const records=matches?matches.map(m=>m.record):docs.filter(d=>(!filters.provider||norm(filters.provider)===norm(d.provider))&&(!filters.service||norm(filters.service)===norm(d.service)));
-  replace(list,node('p',{class:'muted'},tr('დოკუმენტები','Documents')+' · '+docs.length+'  /  '+tr('ფრაგმენტები','Fragments')+' · '+docs.reduce((n,d)=>n+segments(d.body).length,0)),
-   ...records.slice(0,100).map(d=>{
-    const hit=matches?.find(m=>m.record.id===d.id);
-    return card(node('div',{class:'row spread'},node('h3',{},d.title),pill('v'+d.edition)),row(...[d.service,d.provider,d.direction,d.alert].filter(Boolean).map(pill)),
-     hit?node('p',{class:'muted'},(hit.title?hit.title+' · ':'')+hit.text.slice(0,220)):null,
+  const records=libraryRecords(docs,libraryScope.value,search.value,provider.value.trim(),service.value.trim());
+  const shown=records.slice(0,visibleLimit);
+  replace(list,node('p',{class:'muted',role:'status'},tr('სულ დოკუმენტები','Total documents')+' · '+docs.length+' / '+tr('შესაბამისი','Matching')+' · '+records.length+' / '+tr('ნაჩვენები','Shown')+' · '+shown.length),
+   ...shown.map(d=>card(node('div',{class:'row spread'},node('h3',{},d.title),pill('v'+d.edition)),row(...[d.platform,d.service,d.provider,d.direction,d.alert].filter(Boolean).map(pill)),
      node('details',{},node('summary',{},tr('დოკუმენტის ნახვა','View document')),node('pre',{},d.body)),
-     row(btn(tr('რედაქტირება','Edit'),()=>documentEditor(d)),btn(tr('ექსპორტი','Export'),()=>download('noc-runbook.txt',redact(d.body),'text/plain'))));
-   }),records.length?null:emptyText('შესაბამისი Runbook ვერ მოიძებნა.','No matching runbook.'));
+     row(btn(tr('რედაქტირება','Edit'),()=>documentEditor(d)),btn(tr('ექსპორტი','Export'),()=>download('noc-runbook.txt',redact(d.body),'text/plain'))))),
+   records.length>shown.length?btn(tr('მეტის ჩვენება','Show more'),()=>{visibleLimit+=100;draw();}):null,
+   records.length?null:emptyText('შესაბამისი Runbook ვერ მოიძებნა.','No matching runbook.'));
  };
  let searchTimer;
- for(const el of [search,provider,service])el.addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(draw,160);});
- workspace.append(row(btn(tr('＋ ახალი Runbook','＋ New runbook'),()=>documentEditor(),'primary'),btn(tr('ფაილების იმპორტი','Import files'),()=>file.click()),file,
-  btn(tr('პლატფორმის Runbook-ების ექსპორტი','Export platform runbooks'),()=>{
-   const value=empty();value.platforms=[scope];value.docs=docs;download('noc-runbooks.json',sanitizeExport(value));
-  })),row(search,service,provider),list);draw();
+ for(const el of [search,provider,service])el.addEventListener('input',()=>{clearTimeout(searchTimer);visibleLimit=100;searchTimer=setTimeout(draw,160);});
+ libraryScope.addEventListener('change',()=>{visibleLimit=100;draw();});
+ workspace.append(row(btn(tr('＋ ახალი Runbook','＋ New runbook')+' · '+scope,()=>documentEditor(),'primary'),btn(tr('ფაილების იმპორტი','Import files')+' · '+scope,()=>file.click()),file,
+  btn(tr('პლატფორმის Runbook-ების ექსპორტი','Export platform runbooks')+' · '+scope,()=>{
+   const value=empty();value.platforms=[scope];value.docs=docs.filter(d=>d.platform===scope);download('noc-runbooks.json',sanitizeExport(value));
+  })),row(libraryScope,search,service,provider),list);draw();
 }
 function recordEditor(record,kind){
  const task=kind==='tasks',scope=platform;
