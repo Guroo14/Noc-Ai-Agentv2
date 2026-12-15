@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9GcGWItBUtOsBzNTUwsjakGyj0b2jMzYNx9r51mrxio=' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src 'self' blob:; font-src 'self' blob:; img-src blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'">
-<title>NOC GPT V4.0.2 · Unified Intelligence Edition</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Xp6UNbLpLVylTx8TzCLPKdErxbITrWt/IJpcOAfGSjU=' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src 'self' blob:; font-src 'self' blob:; img-src blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>NOC GPT V4.0.3 · Unified Intelligence Edition</title>
 <style>
 :root{color-scheme:dark;--bg:#0e0e13;--rail:#131318;--panel:#17171f;--hover:#21212c;--line:#2a2933;--ink:#f2f0f6;--muted:#aaa7b7;--accent:#ff5475;--rose:#351b28;--good:#6adaac;--shadow:#0007}
 :root[data-theme="light"]{color-scheme:light;--bg:#f9f7fa;--rail:#f0edf2;--panel:#fff;--hover:#f3edf4;--line:#ded8e2;--ink:#251b29;--muted:#61566b;--accent:#a82148;--rose:#f7dce7;--good:#216a51;--shadow:#280e2520}
@@ -20,7 +20,7 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 <body>
 <div class="app" id="app">
 <aside id="sidebar" aria-label="NOC GPT">
-<div class="brand"><span class="mark" aria-hidden="true">◈</span><div><strong>NOC GPT</strong><small>V4.0.2 UNIFIED INTELLIGENCE</small></div></div>
+<div class="brand"><span class="mark" aria-hidden="true">◈</span><div><strong>NOC GPT</strong><small>V4.0.3 UNIFIED INTELLIGENCE</small></div></div>
 <button class="primary" id="newChat"></button>
 <nav class="nav" id="nav"></nav>
 <div class="history"><input id="chatSearch" type="search"><div id="history"></div></div>
@@ -979,17 +979,18 @@ const liveConcepts=[
 ];
 function livePlan(text){
  const query=text.normalize('NFKC'),direct=query.match(/(?:UID\s*[:=]?\s*|\bDashboard\s+)([a-zA-Z0-9_-]{6,80})\b/i),panelIds=[...query.matchAll(/(?:panel|პანელ(?:ი|ები)?)[\s:#]*(\d{1,7})/gi)].map(x=>Number(x[1]));
+ const exactTargets=[...query.matchAll(/(?:panel|პანელ(?:ი|ები)?)[\s:#]*(\d{1,8})\s*\/\s*([A-Za-z0-9_-]{1,20})/gi)].map(x=>({panel:Number(x[1]),ref:x[2].toUpperCase()}));
  const timeMatch=query.match(/(\d{1,3})\s*(?:minutes?|min\b|წუთ)/i);const minutes=timeMatch?Math.max(1,Math.min(180,Number(timeMatch[1]))):60;
  const items=liveConcepts.filter(x=>x.re.test(query));if(!items.length&&/full|სრული|მდგომარეობ|health|status/i.test(query))items.push(...liveConcepts.slice(0,2),liveConcepts[3],liveConcepts[4]);
  const words=query.match(/[A-Za-z][A-Za-z0-9_-]{3,}/g)||[];const uid=direct&&/\d|[-_]/.test(direct[1])?direct[1]:'';
- return {items:items.length?items:[{q:words.filter(w=>!/^(check|show|inspect|last|dashboard|grafana|investigate|minutes|metric)$/i.test(w)).slice(0,3).join(' '),match:/.+/}],uid,panelIds,minutes};
+ return {items:items.length?items:[{q:words.filter(w=>!/^(check|show|inspect|last|dashboard|grafana|investigate|minutes|metric)$/i.test(w)).slice(0,3).join(' '),match:/.+/}],uid,panelIds,exactTargets,minutes};
 }
 async function collectV4Live(text,scope,depth,signal,trace){
- const found=[],gaps=[],candidates=[];let calls=0,attempts=0;const limit=depth==='deep'?12:depth==='instant'?4:8,maxMetrics=depth==='deep'?5:depth==='instant'?1:3;
+ const found=[],gaps=[],candidates=[];let calls=0,attempts=0,verified=0;const limit=depth==='deep'?12:depth==='instant'?4:8,maxMetrics=depth==='deep'?5:depth==='instant'?1:3;
  const deadline=AbortSignal.any([signal,AbortSignal.timeout(60000)]);const plan=livePlan(text);
  async function call(action,connection,params){if(calls>=limit)return null;calls++;deadline.throwIfAborted();try{const x=await bridgeCall(action,scope,connection,params,deadline);trace.push('Live '+action+' · '+connection+' · OK');return x;}catch(err){signal.throwIfAborted();const m=clean(redact(err.message),180);trace.push('Live '+action+' · '+m);gaps.push(action+' · '+m);return null;}}
  try{
- const connections=await call('connections','',{});if(!connections?.length)return [{label:'Live investigation coverage',text:'No approved connection returned. No metric verified.'}];
+ const connections=await call('connections','',{});if(!connections?.length){trace.push('Local investigation · '+calls+' tool operations / 0 metric attempts');return [{label:'Live investigation coverage',text:'No approved connection returned. No metric verified. '+clean(gaps.join('\n'),1000)}];}
  if(/pagerduty|incident|alert|ინციდენტ|ალერტ|full|სრული|მდგომარეობ|health/i.test(text)){
  for(const c of connections.filter(x=>x.type==='pagerduty').slice(0,1)){const result=await call('incidents',c.id,{status:'active',since:blankTime(168),until:time()});if(result)found.push({label:'PagerDuty '+c.id,text:'Active-status query, last seven days; not proof of platform health. More: '+result.more+'\n'+clean(JSON.stringify(result.items),2400)});}
  }
@@ -1001,7 +1002,9 @@ async function collectV4Live(text,scope,depth,signal,trace){
    for(const d of (dashboards||[]).slice(0,2)){if(calls>=limit-1||candidates.length&&calls>=limit-Math.min(maxMetrics,candidates.length))break;const key=c.id+'|'+d.uid;if(seen.has(key))continue;seen.add(key);
     const panels=await call('panels',c.id,{uid:d.uid});if(!panels)continue;
     const eligible=panels.filter(p=>plan.panelIds.length?plan.panelIds.includes(p.id):item.match.test(p.title.normalize('NFKC')));
-    const details=eligible.flatMap(p=>p.targets.map(t=>({panel:p,target:t,dashboard:d,connection:c.id})));
+    const details=eligible.flatMap(p=>(p.targets||[]).filter(t=>!plan.exactTargets.length||plan.exactTargets.some(x=>x.panel===p.id&&x.ref===t.ref)).map(t=>({panel:p,target:t,dashboard:d,connection:c.id})));
+    for(const x of details)trace.push('Target · '+d.uid+'/'+x.panel.id+'/'+x.target.ref+' · '+(x.target.approved?'approved':'NOT APPROVED')+' · '+(x.target.sha256||'').slice(0,12));
+    for(const x of plan.exactTargets)if(!details.some(z=>z.panel.id===x.panel&&z.target.ref===x.ref))gaps.push(d.uid+'/'+x.panel+'/'+x.ref+': requested target missing or unsupported');
     for(const p of eligible.slice(0,10))if(Object.keys(p.variableDiagnostics||{}).length)trace.push('Variables · '+clean(JSON.stringify(p.variableDiagnostics),300));
     const denied=details.filter(x=>!x.target.approved);if(denied.length)gaps.push(d.uid+': exact approval required '+denied.slice(0,8).map(x=>x.panel.id+'/'+x.target.ref).join(', '));
     candidates.push(...details.filter(x=>x.target.approved));if(!details.length)gaps.push(d.uid+': no supported matching target');
@@ -1011,15 +1014,36 @@ async function collectV4Live(text,scope,depth,signal,trace){
   }
  }
  const unique=new Set();for(const entry of candidates){if(attempts>=maxMetrics||calls>=limit||found.length>=5)break;const {dashboard:d,panel:p,target:t,connection}=entry;const key=[connection,d.uid,p.id,t.ref].join('|');if(unique.has(key))continue;unique.add(key);attempts++;
- const data=await call('metric',connection,{uid:d.uid,panel:p.id,ref:t.ref,minutes:plan.minutes});if(data){const usable=data.series?.some(s=>s.length)||data.aggregateRows?.rows?.length||Object.keys(data.redisInfo||{}).length;found.push({label:'Grafana '+connection+' · '+d.title+' · '+p.title,text:usable?metricSummary(data):'No numeric samples returned; not zero. '+d.uid+'/'+p.id+'/'+t.ref});}
+ const started=Date.now();
+ const data=await call('metric',connection,{uid:d.uid,panel:p.id,ref:t.ref,minutes:plan.minutes});
+ if(data){
+  const issue=checkV403Metric(data,d.uid,p.id,t.ref,plan.minutes,started);
+  if(issue){gaps.push(d.uid+'/'+p.id+'/'+t.ref+': '+issue);trace.push('Metric rejected · '+issue);continue;}
+  verified++;trace.push('Metric verified · '+d.uid+'/'+p.id+'/'+t.ref);
+  found.push({label:'Grafana '+connection+' · '+d.title+' · '+p.title,text:metricSummary(data)});
+ }
+
  }
  }catch(err){signal.throwIfAborted();gaps.push('Investigation deadline or unavailable source: '+clean(err.message,180));}
  trace.push('Local investigation · '+calls+' tool operations / '+attempts+' metric attempts');
  if(candidates.length>attempts)gaps.push('Additional approved targets not executed within the investigation budget.');
- if(!found.length||gaps.length)found.push({label:'Live investigation coverage',text:'Only executed target results with numeric samples are telemetry. Unqueried resources, root cause, impact and recovery remain unknown. '+clean(gaps.join('\n'),2200)});
+ found.push({label:'Live investigation coverage',text:'Verified metric targets: '+verified+'; metric attempts: '+attempts+'. '+(verified===0?'No verified live numeric metrics. ':'')+'Unqueried resources, root cause, impact and recovery remain unknown. '+clean(gaps.join('\n'),2200)});
  return found.slice(0,6);
 }
 
+// Fail closed: live measurement identity, time range and finite samples must match the request.
+function checkV403Metric(m,uid,panel,ref,minutes,started){
+ if(!m||m.uid!==uid||m.panel!==panel||m.ref!==ref)return 'response identity mismatch';
+ if(!Number.isFinite(m.from)||!Number.isFinite(m.to)||m.from>=m.to||Math.abs(m.to-m.from-minutes*60000)>1000||m.to<started-60000||m.to>Date.now()+60000)return 'response time range mismatch';
+ if(!Array.isArray(m.series))return 'invalid numeric series';
+ if(m.series.some(s=>!Array.isArray(s)||s.some(p=>!Array.isArray(p)||p.length!==2||!Number.isFinite(p[1])||(p[0]!==null&&(!Number.isFinite(p[0])||p[0]<m.from||p[0]>m.to)))))return 'invalid or out-of-window sample';
+ if(!m.series.some(s=>s.length)&&!m.aggregateRows?.rows?.some(r=>Object.values(r).some(Number.isFinite))&&!Object.values(m.redisInfo||{}).some(Number.isFinite))return 'no numeric samples returned (not zero)';
+ return '';
+}
+function v403LiveReport(sources){
+ const operational=sources.filter(s=>s.id.startsWith('E'));
+ return tr('ცოცხალი კვლევა — მხოლოდ Bridge-ის მიერ დაბრუნებული მტკიცებულებები. დაუკითხავი რესურსების მდგომარეობა, გამომწვევი მიზეზი, გავლენა და აღდგენა უცნობია. Runbook-ები მხოლოდ ინსტრუქციებია.','Live investigation — only evidence returned by the Bridge. Unqueried resources, cause, impact and recovery are unknown. Runbooks are procedures only.')+'\n\n'+(operational.length?operational.map(s=>'['+s.id+'] '+s.label+'\n'+s.text).join('\n\n'):tr('დადასტურებული Grafana მეტრიკები არ არის.','No verified Grafana metrics.'));
+}
 function validateV4Draft(answer,input,sources){
  const numeric=x=>String(x).replace(/\[(?:E|R|H)\d+\]/g,'').match(/(?<![\w])[-+]?\d+(?:[.,]\d+)*(?![\w])/g)||[];
  const allowed=new Set(numeric(input+'\n'+sources.map(s=>s.text+'\n'+s.label).join('\n')).map(x=>x.replace(/,/g,'')));
@@ -1048,7 +1072,8 @@ async function submit(value,mode,depth,external){
   const scoped=state.docs.filter(d=>d.platform===activePlatform);
   let operational=evidence?.platform===activePlatform?[evidence,...(evidence.related||[]).slice(0,5)]:[];
   if(!operational.length&&task==='jira'){const prior=state.chats.find(c=>c.id===id&&c.platform===activePlatform)?.messages.slice(0,-1).reverse().find(m=>m.role==='assistant'&&m.sources.some(x=>x.id.startsWith('E')));if(prior)operational=prior.sources.filter(x=>x.id.startsWith('E')).slice(0,5).map(x=>({label:'Prior investigation (historical, not current) · '+x.label,text:x.text}));}
-  if(!operational.length&&options.bridge&&task==='investigate'&&!screenshot.length){operational=await collectV4Live(text,activePlatform,depth,controller.signal,trace);}
+  const liveResearch=task==='investigate'&&!screenshot.length;
+  if(liveResearch&&options.bridge){operational=await collectV4Live(text,activePlatform,depth,controller.signal,trace);}
   const budget=Math.max(0,depth==='instant'?Math.min(2,8-operational.length):Math.min(depth==='deep'?5:4,8-operational.length-2));
   const knownProviders=[...new Set([...scoped,...state.incidents.filter(d=>d.platform===activePlatform)].map(d=>d.provider).filter(Boolean))];
   const filter={platform:activePlatform,knownProviders,strictProvider:true};
@@ -1057,16 +1082,18 @@ async function submit(value,mode,depth,external){
   sources=[...matches.map((hit,i)=>({id:'R'+(i+1),label:clean([hit.record.title,hit.title,'v'+hit.record.edition].filter(Boolean).join(' / '),350),text:redact(hit.text)})),
    ...historic.map((hit,i)=>({id:'H'+(i+1),label:clean(tr('ისტორიული მსგავსება','Historical lead')+' / '+hit.record.title,350),text:redact(hit.text)}))];
   sources.push(...operational.map((item,index)=>({id:'E'+(index+1),label:clean(redact(item.label),350),text:clean(redact(item.text+(item.href?'\n'+item.href:'')),3500)})));
+  if(liveResearch)sources.sort((a,b)=>Number(b.id.startsWith('E'))-Number(a.id.startsWith('E')));
   sources=sources.slice(0,8);
   trace.push(tr('ადგილობრივი მოძიება','Local retrieval')+' · '+matches.length+' Runbook / '+historic.length+' history');
-  answer=localIntelligence(task,text,sources);
-  if(external&&task!=='calculate'&&task!=='runbooks'){
+  answer=liveResearch?v403LiveReport(sources):localIntelligence(task,text,sources);
+  if(liveResearch)trace.push('Evidence gate · deterministic report; unverified AI metric drafts disabled');
+  if(external&&!liveResearch&&task!=='calculate'&&task!=='runbooks'){
    const category=screenshot.length?'images':'text';
    const job={task,category,requiresEvidence:operational.length>0,
     images:await Promise.all(screenshot.map(async image=>({type:image.type,data:b64(new Uint8Array(await image.file.arrayBuffer()))}))),
     data:{platform:activePlatform,language:options.lang==='en'?'English':'Georgian',task,depth,userInput:text,
      runbooks:sources.filter(s=>s.id.startsWith('R')),evidence:sources.filter(s=>!s.id.startsWith('R'))}};
-   const update=options.stream?(text,provider,model)=>{
+   const update=options.stream&&!['investigate','jira'].includes(task)?(text,provider,model)=>{
     const thread=$('thread'),follow=thread&&thread.scrollHeight-thread.scrollTop-thread.clientHeight<75;
     pending.preview=text;pending.provider=providerTitle(provider)+' · '+model+' · '+tr('პასუხი მოდის…','Streaming…');
     if($('liveProvider')&&$('liveProvider').textContent!==pending.provider)$('liveProvider').textContent=pending.provider;
