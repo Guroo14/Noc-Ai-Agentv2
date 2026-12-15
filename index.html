@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zaHn+37LBd7t/SLogZqcUY3atvRPRDAE6m4R2vwOwW4=' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src 'self' blob:; font-src 'self' blob:; img-src blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-uGjKzlyFa+TmzISTJ47HRP75v61OFvbg9FsHhRRj0TM=' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src 'self' blob:; font-src 'self' blob:; img-src blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NOC GPT V4.0 · Unified Intelligence Edition</title>
 <style>
 :root{color-scheme:dark;--bg:#0e0e13;--rail:#131318;--panel:#17171f;--hover:#21212c;--line:#2a2933;--ink:#f2f0f6;--muted:#aaa7b7;--accent:#ff5475;--rose:#351b28;--good:#6adaac;--shadow:#0007}
@@ -111,7 +111,8 @@ function openStorage() {
     const request = indexedDB.open('noc-intelligence',1);
     request.onupgradeneeded = () => request.result.createObjectStore('data');
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(new Error(tr('ადგილობრივი საცავი მიუწვდომელია','IndexedDB is unavailable')));
+    request.onerror = () => reject(new Error('IndexedDB: '+(request.error?.name || 'UnknownError')));
+    request.onblocked = () => reject(new Error('IndexedDB: BlockedError'));
   });
 }
 const enc = new TextEncoder(), dec = new TextDecoder('utf-8',{fatal:true});
@@ -175,8 +176,8 @@ function validate(raw) {
         if (name === 'messages') {
           if (!Array.isArray(value) || value.length > 100 || value.some(m => !shape(m,['role','text','meta','trace','sources','feedback']) ||
               !['user','assistant'].includes(m.role) || !string(m.text,30000) || !string(m.meta,240)
-              || !Array.isArray(m.trace) || m.trace.length > 35 || m.trace.some(s => !string(s,500))
-              || !Array.isArray(m.sources) || m.sources.length > 8 || m.sources.some(s => !shape(s,['id','label','text']) || !string(s.id,20) || !string(s.label,350) || !string(s.text,3500))
+              || !Array.isArray(m.trace) || m.trace.length > 100 || m.trace.some(s => !string(s,500))
+              || !Array.isArray(m.sources) || m.sources.length > 24 || m.sources.some(s => !shape(s,['id','label','text']) || !string(s.id,20) || !string(s.label,350) || !string(s.text,12000))
               || !['','up','down'].includes(m.feedback))) invalid();
         } else if(typeof type==='function' ? !type(value,item) : Array.isArray(type) ? !type.includes(value) : type === true ? typeof value !== 'boolean' : !string(value,type)) invalid();
       }
@@ -2809,14 +2810,20 @@ if(media.matches)$('app').classList.add('fold');
 for(const event of ['pointerdown','keydown'])window.addEventListener(event,()=>{lastActivity=Date.now();},{passive:true});
 setInterval(()=>{if(vaultKey&&options.idle>0&&Date.now()-lastActivity>=options.idle*60000)void guard(lockVault)();},15000);
 (async()=>{
+ let storageStage='open';
  try{
   database=await openStorage();
+  storageStage='read';
   const stored=await idb('readonly');
+  storageStage='validate';
   if(stored?.format==='noc-encrypted-v1'){encrypted=stored;locked=true;}
   else if(stored)state=validate(stored);
   platform=state.platforms[0];
  }catch(error){
-  database=null;notice(tr('საცავი ვერ გაიხსნა. შენახული მონაცემები ხელუხლებელია.','Workspace storage could not be opened. Existing records were left intact.'));
+  if(database)database.close();
+  database=null;
+  console.warn('[NOC storage]',storageStage,error.name, /^IndexedDB: [A-Za-z]+$/.test(error.message)?error.message:'Workspace load failed');
+  notice(tr('საცავი ვერ გაიხსნა. შენახული მონაცემები ხელუხლებელია.','Workspace storage could not be opened. Existing records were left intact.')+' ('+storageStage+')');
  }
  render();
 })();
