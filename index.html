@@ -17,15 +17,30 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 @media(max-width:680px){.app,.app.fold{grid-template-columns:minmax(0,1fr)}aside{position:fixed;inset:0 auto 0 0;width:min(244px,85%);z-index:5;box-shadow:6px 0 25px var(--shadow)}.top{padding:0 8px;gap:5px}.top button,.top select{padding:6px}.top .status{display:none}.grid{grid-template-columns:1fr}.quick button{padding:9px}.quick small{display:none}.workspace{padding:18px 12px}}
 
 .wallboard-workspace{width:min(1600px,100%)}.wallboard-panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.wallboard-panels .card{min-width:0;margin:0}.wallboard-panels iframe{display:block;width:100%;height:320px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}.wallboard-panels .row{margin-bottom:8px}.wallboard-panels a{font-size:12px}.wallboard-panels h3{margin:0}.wallboard-panels .muted{font-size:12px}@media(max-width:850px){.wallboard-panels{grid-template-columns:1fr}}
-.v42-chart{background:#181b1f;color:#e5e7eb;border:1px solid #343943;border-radius:8px;padding:12px;margin:12px 0;min-width:0}.v42-chart .muted{color:#b8c0cc}.v42-canvas{width:100%;height:auto;display:block;cursor:crosshair}.v42-tip{min-height:24px;font-size:12px;color:#b8c0cc}.v42-chart button[aria-pressed="false"]{opacity:.45}.v42-incident{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}.v42-controls{padding-top:10px}</style>
+.v42-chart{background:#181b1f;color:#e5e7eb;border:1px solid #343943;border-radius:8px;padding:12px;margin:12px 0;min-width:0}.v42-chart .muted{color:#b8c0cc}.v42-canvas{width:100%;height:auto;display:block;cursor:crosshair}.v42-tip{min-height:24px;font-size:12px;color:#b8c0cc}.v42-chart button[aria-pressed="false"]{opacity:.45}.v42-incident{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}.v42-controls{padding-top:10px}
+/* V4.7.1: one dedicated scroll area for all navigation and chat history. */
+html,body{height:100%;overflow:hidden}
+body{height:100dvh}
+.app{grid-template-rows:minmax(0,1fr);min-height:0;height:100%}
+.shell{min-height:0}
+#sidebar{height:100%;min-height:0;min-width:0;overflow:hidden}
+#sidebar>.brand,#sidebar>#newChat,#sidebar>.aside-bottom{flex:0 0 auto}
+.sidebar-scroll{flex:1 1 0%;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:var(--muted) transparent;padding-right:3px}
+.sidebar-scroll>.nav{margin-top:12px;min-width:0}
+.sidebar-scroll>.history{overflow:visible;min-height:0;margin-top:14px;padding-bottom:8px}
+#sidebar>.aside-bottom{margin-top:0;padding-top:10px;border-top:1px solid var(--line)}
+@media(max-width:680px){#sidebar{height:100dvh;max-height:100dvh}.sidebar-scroll{-webkit-overflow-scrolling:touch}}
+</style>
 </head>
 <body>
 <div class="app" id="app">
 <aside id="sidebar" aria-label="NOC GPT">
 <div class="brand"><span class="mark" aria-hidden="true">◈</span><div><strong>NOC GPT</strong><small>V4.7 PERSISTENT INTELLIGENCE</small></div></div>
 <button class="primary" id="newChat"></button>
+<div class="sidebar-scroll">
 <nav class="nav" id="nav"></nav>
 <div class="history"><input id="chatSearch" type="search"><div id="history"></div></div>
+</div>
 <div class="aside-bottom"><button id="lang" type="button"></button><button id="theme" type="button"></button></div>
 </aside>
 <div class="shell">
