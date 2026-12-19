@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-G+uLYU1k3udFp3W3V9zVU/0iTAkbzhzJ8bWcS8cprfA=' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src 'self' blob:; font-src 'self' blob:; img-src blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
-<title>NOC GPT V4.8.1 · Unified Autonomous NOC</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Pl/LwlHdIPXQmHRRgokOV5clX3LqEFZhFtYtqRhuiDI=' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src 'self' blob:; font-src 'self' blob:; img-src blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
+<title>NOC GPT V4.8.2 · Unified Autonomous NOC</title>
 <style>
 :root{color-scheme:dark;--bg:#0e0e13;--rail:#131318;--panel:#17171f;--hover:#21212c;--line:#2a2933;--ink:#f2f0f6;--muted:#aaa7b7;--accent:#ff5475;--rose:#351b28;--good:#6adaac;--shadow:#0007}
 :root[data-theme="light"]{color-scheme:light;--bg:#f9f7fa;--rail:#f0edf2;--panel:#fff;--hover:#f3edf4;--line:#ded8e2;--ink:#251b29;--muted:#61566b;--accent:#a82148;--rose:#f7dce7;--good:#216a51;--shadow:#280e2520}
@@ -35,7 +35,7 @@ body{height:100dvh}
 <body>
 <div class="app" id="app">
 <aside id="sidebar" aria-label="NOC GPT">
-<div class="brand"><span class="mark" aria-hidden="true">◈</span><div><strong>NOC GPT</strong><small>V4.8.1 UNIFIED NOC AGENT</small></div></div>
+<div class="brand"><span class="mark" aria-hidden="true">◈</span><div><strong>NOC GPT</strong><small>V4.8.2 UNIFIED NOC AGENT</small></div></div>
 <button class="primary" id="newChat"></button>
 <div class="sidebar-scroll">
 <nav class="nav" id="nav"></nav>
@@ -45,7 +45,7 @@ body{height:100dvh}
 </aside>
 <div class="shell">
 <header class="top"><button id="fold" aria-controls="sidebar" type="button">☰</button><strong id="pageTitle"></strong><span id="localStatus" class="status"></span><select id="platform"></select><button id="prefs" type="button">⚙</button></header>
-<main class="view" id="view"><section class="workspace"><h2>NOC GPT V4.8.1</h2><p class="muted" role="status">იტვირთება… თუ ეს შეტყობინება არ გაქრა, განაახლეთ გვერდი და შეამოწმეთ ბრაუზერის Console.</p><noscript><p>JavaScript საჭიროა ინტერფეისის გასაშვებად.</p></noscript></section></main>
+<main class="view" id="view"><section class="workspace"><h2>NOC GPT V4.8.2</h2><p class="muted" role="status">იტვირთება… თუ ეს შეტყობინება არ გაქრა, განაახლეთ გვერდი და შეამოწმეთ ბრაუზერის Console.</p><noscript><p>JavaScript საჭიროა ინტერფეისის გასაშვებად.</p></noscript></section></main>
 </div>
 </div>
 <dialog id="dialog"><header class="row spread"><h2 id="dialogTitle"></h2><button id="closeDialog" aria-label="Close">×</button></header><div class="dialog-body" id="dialogBody"></div><footer class="row spread"><span id="dialogStatus" role="status" class="muted"></span><button class="primary" id="dialogSave"></button></footer></dialog>
@@ -1479,13 +1479,27 @@ function validateV4Draft(answer,input,sources){
 function chat47CommentIntent(value,mode='auto'){
  return mode==='jira'||/კომენტარ|\bcomment\b|jira\s+draft|ჯირას?\s+მონახაზ/i.test(value);
 }
+// V4.8.2: distinguish an alert selector from a time-window request.
+function chat482LatestAlert(query){
+ const q=String(query).toLowerCase().normalize('NFC');
+ return /(?:ბოლო|უახლეს(?:ი)?)\s+(?:(?:შემოსულ\p{L}*|აღმოჩენილ\p{L}*|აქტიურ\p{L}*|pagerduty(?:-ის)?|grafana(?:-ს)?)\s+){0,3}(?:ალერტ\p{L}*|ინციდენტ\p{L}*|შეტყობინებ\p{L}*)/u.test(q)||/\b(?:latest|most recent|last)\s+(?:(?:incoming|active|pagerduty|grafana)\s+){0,3}(?:alert|incident)s?\b/i.test(q);
+}
+function chat482HasTimeWindow(query){
+ return /\b\d+\s*(?:minutes?|mins?\b|hours?|hrs?\b)|\d+\s*(?:წუთ|საათ)|(?:ბოლო|გასული)\s+(?:ერთი|ორი|სამი|ნახევარი)\s*(?:საათ|წუთ)|\b(?:last|past|previous)\s+(?:hour|minute|half hour)\b/i.test(query);
+}
+function chat482FreshResearch(query,mode){
+ if(chat48BareComment(query))return false;
+ if(chat482HasTimeWindow(query))return true;
+ if(chat482LatestAlert(query))return false;
+ return mode==='investigate'||/გამოიკვლი|გამოიკვლევ|შეამოწმ|გადაამოწმ|დაადგინ|გააანალიზ|გაანალიზ|კვლევა ჩაატარ|ახალი კვლევ|დამოუკიდებლად მოძებნ|სრულ.*კვლევ|\b(?:investigate|recheck|verify|analy[sz]e|research|check)\b/i.test(query);
+}
 function chat47SelectJob(jobs,query,previous=''){
  const q=query.toLowerCase().normalize('NFC'),sorted=[...jobs].sort((a,b)=>Date.parse(b.created)-Date.parse(a.created));
  const exact=sorted.filter(j=>[j.id,j.alertId,j.incidentId].some(v=>v&&q.includes(String(v).toLowerCase())));
  if(exact.length)return exact;
  const titles=sorted.filter(j=>j.title&&q.includes(j.title.toLowerCase()));
  if(titles.length)return titles;
- if(/ბოლო|უახლეს|\blatest\b|\bmost recent\b/i.test(q))return sorted.slice(0,1);
+ if(chat482LatestAlert(q)&&!chat482HasTimeWindow(q))return sorted.slice(0,1);
  // Match a previous explicitly researched job only for a bare comment request.
  const bare=/^(?:გთხოვ[, ]*)?(?:ჯირა(?:ს|ზე)?\s+)?(?:კომენტარი\s*(?:დამიწერე|მომიმზადე|დაწერე)?|დამიწერე\s+(?:ჯირა(?:ს|ზე)?\s+)?კომენტარი|(?:write|draft|prepare)\s+(?:a\s+)?(?:jira\s+)?comment|jira comment)[\s.!?]*$/i.test(q);
  if(bare&&previous){
@@ -1531,7 +1545,10 @@ function chat48Progress(text){if(pending){pending.provider=clean(text,240);if($(
 function chat48Source(id,label,text){return {id,label:clean(redact(label),350),text:clean(redact(text),12000)};}
 function chat48Window(text,now=Date.now()){
  const m=String(text).match(/(\d{1,3})\s*(minutes?|mins?\b|წუთ|hours?|hrs?\b|საათ)/i);
- const wanted=m?Number(m[1])*(/hour|hr|საათ/i.test(m[2])?60:1):60;
+ const named=String(text).match(/(?:ბოლო|გასული)\s+(ერთი|ორი|სამი|ნახევარი)\s*(საათ|წუთ)/i);
+ const en=String(text).match(/\b(?:last|past|previous)\s+(half hour|hour|minute)\b/i);
+ const keys={'ერთი':1,'ორი':2,'სამი':3,'ნახევარი':0.5};
+ const wanted=m?Number(m[1])*(/hour|hr|საათ/i.test(m[2])?60:1):named?keys[named[1]]*(named[2]==='საათ'?60:1):en?({'half hour':30,'hour':60,'minute':1})[en[1].toLowerCase()]:60;
  const minutes=Math.max(1,Math.min(180,wanted));
  return {from:now-minutes*60000,to:now,minutes,clamped:wanted!==minutes};
 }
@@ -1768,24 +1785,26 @@ async function chat48Vision(q,shots,scope,external,signal,trace){
 async function chat48Unified(q,mode,depth,shots,attachment,scope,history,chatId,external,signal,trace){
  const prior=chat48Prior(history),lastTopic=[...history].reverse().find(m=>m.role==='assistant'&&m.trace?.some(t=>t.startsWith('V48 research topic · ')))?.trace.find(t=>t.startsWith('V48 research topic · '))?.slice('V48 research topic · '.length)||'';
  const wantsComment=chat47CommentIntent(q,mode);
- if(wantsComment&&!shots.length){
+ const freshResearch=chat482FreshResearch(q,mode);
+ if(wantsComment&&!shots.length&&!freshResearch){
   if(chat48BareComment(q)&&prior&&!history.slice().reverse().find(m=>m.role==='assistant')?.trace?.some(t=>t.startsWith('Auto research job · '))){trace.unshift(prior.trace.find(t=>t.startsWith('V48 research topic · ')));return chat48Summarize(q+' · გამოიყენე წინა კვლევის მითითებული დრო, არა ახლანდელი მდგომარეობა.',prior.sources,scope,external,signal,trace,true);}
   // Prefer existing automatic job when the request is generic, or explicitly names a matching job.
-  if(options.bridge){try{const snap=await bridgeCall('auto_read',scope,'',{},signal);const jobs=(snap.jobs||[]).filter(j=>j.platform===scope);const matches=chat47SelectJob(jobs,q,'');if(chat48BareComment(q)||matches.length||/ბოლო|უახლეს|latest|most recent/i.test(q))return chat47Comment(q,scope,history,external,signal,trace);}catch(e){signal.throwIfAborted();trace.push('Automatic queue unavailable · '+clean(e.message,120));}}
-  if(chat48BareComment(q))return {answer:'ჯერ აირჩიე ალერტი ან გამოიკვლიე საკითხი. დაუდასტურებელ კომენტარს არ დავწერ.',sources:[],meta:'V4.8'};
+  if(options.bridge){try{const snap=await bridgeCall('auto_read',scope,'',{},signal);const jobs=(snap.jobs||[]).filter(j=>j.platform===scope);const matches=chat47SelectJob(jobs,q,'');if(chat48BareComment(q)||matches.length||chat482LatestAlert(q))return chat47Comment(q,scope,history,external,signal,trace);}catch(e){signal.throwIfAborted();trace.push('Automatic queue unavailable · '+clean(e.message,120));}}
+  if(chat48BareComment(q)||chat482LatestAlert(q))return {answer:'ჯერ აირჩიე ალერტი ან გამოიკვლიე საკითხი. დაუდასტურებელ კომენტარს არ დავწერ.',sources:[],meta:'V4.8'};
  }
  let topic=chat48Followup(q)&&lastTopic?lastTopic+' '+q:q,visual=null;
  if(shots.length){try{visual=await chat48Vision(q,shots,scope,external,signal,trace);}catch(e){signal.throwIfAborted();visual={answer:'სქრინშოტის ანალიზი ვერ დასრულდა: '+clean(e.code||e.message,200),topic:'',research:false};}if(visual.topic)topic=clean(q+' '+visual.topic,1200);}
  const live=!!options.bridge&&(shots.length?visual?.research&&!!visual.topic||!!q&&chat48Live(q,mode):wantsComment||chat48Live(topic,mode));
  if(shots.length&&!live)return {answer:visual.answer+(visual.research?'\n\nცოცხალი კვლევა ვერ დაიწყო: საჭიროა Bridge და ამოცნობადი სერვისი.':''),sources:[],meta:visual.meta||'V4.8 · Vision'};
  if(live){
-  const s={scope,topic:clean(topic,1200),...chat48Window(q),explicitWindow:/\d+\s*(?:min|hour|წუთ|საათ)/i.test(q),evidence:[],knowledge:[],metrics:[],targets:[],gaps:[]};
+  trace.push('Routing · fresh live investigation (not automatic queue comment)');
+  const s={scope,topic:clean(topic,1200),...chat48Window(q),explicitWindow:chat482HasTimeWindow(q),evidence:[],knowledge:[],metrics:[],targets:[],gaps:[]};
   if(s.clamped)s.gaps.push('Bridge მაქსიმუმ 180 წუთს იძლევა ერთი Query-ისთვის; უფრო ფართო პერიოდი არ შემოწმებულა.');
   if(visual){if(visual.meta&&visual.answer)chat48Add(s,'სქრინშოტი · ხილული ინფორმაცია (არა ცოცხალი მტკიცებულება)',visual.answer);else s.gaps.push(visual.answer);s.gaps.push('სქრინშოტიდან ამოცნობილი სიტყვები გამოიყენება მოძიებისთვის; ცოცხალი დროის ფანჯარა ცალკეა.');}
   if(attachment?.platform===scope)chat48Add(s,'მიმაგრებული ინფორმაცია (მოწოდებული, არა მიმდინარე)',attachment.text||'');
   trace.unshift('V48 research topic · '+clean(topic,420));chat48Sessions.set(chatId,s);if(chat48Sessions.size>16)chat48Sessions.delete(chat48Sessions.keys().next().value);
   await chat48Research(s,depth,external,signal,trace);
-  chat48Progress('კვლევა · მტკიცებულებების ანალიზი');return chat48Summarize(q||topic,chat48Sources(s),scope,external,signal,trace,wantsComment);
+  chat48Progress('კვლევა · მტკიცებულებების ანალიზი');return chat48Summarize(q||topic,chat48Sources(s),scope,external,signal,trace,false);
  }
  if(wantsComment)return {answer:'კვლევის დასაწყებად დააკავშირე Bridge ან მიუთითე უკვე ჩატარებული კვლევა. Jira API არ არის საჭირო.',sources:[],meta:'V4.8'};
  const records=[...state.docs,...state.incidents],hits=await v47Retrieve(records,q,{platform:scope,strictProvider:true},5,v47IndexPrefs().model,external&&v47IndexPrefs().enabled&&v47IndexPrefs().chat,signal);
