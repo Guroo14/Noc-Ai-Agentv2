@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-DhGTUfVeRR6g1+8RSLixKtAnagjdk84FN3tj+tYEK9o=' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src 'self' blob:; font-src 'self' blob:; img-src blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
-<title>NOC GPT V4.8.2 · SQL & Chat UI Fix</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-lW7P7+l6112ksNMgMINI5o9+Z7gZeaDV2Jv8sne6SKA=' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src 'self' blob:; font-src 'self' blob:; img-src blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
+<title>NOC GPT V5.0 · Adaptive Research</title>
 <style>
 :root{color-scheme:dark;--bg:#0e0e13;--rail:#131318;--panel:#17171f;--hover:#21212c;--line:#2a2933;--ink:#f2f0f6;--muted:#aaa7b7;--accent:#ff5475;--rose:#351b28;--good:#6adaac;--shadow:#0007}
 :root[data-theme="light"]{color-scheme:light;--bg:#f9f7fa;--rail:#f0edf2;--panel:#fff;--hover:#f3edf4;--line:#ded8e2;--ink:#251b29;--muted:#61566b;--accent:#a82148;--rose:#f7dce7;--good:#216a51;--shadow:#280e2520}
@@ -41,7 +41,7 @@ body{height:100dvh}
 <body>
 <div class="app" id="app">
 <aside id="sidebar" aria-label="NOC GPT">
-<div class="brand"><span class="mark" aria-hidden="true">◈</span><div><strong>NOC GPT</strong><small>V4.8.2 · UI FIX</small></div></div>
+<div class="brand"><span class="mark" aria-hidden="true">◈</span><div><strong>NOC GPT</strong><small>V5.0 · ADAPTIVE RESEARCH</small></div></div>
 <button class="primary" id="newChat"></button>
 <div class="sidebar-scroll">
 <nav class="nav" id="nav"></nav>
@@ -51,7 +51,7 @@ body{height:100dvh}
 </aside>
 <div class="shell">
 <header class="top"><button id="fold" aria-controls="sidebar" type="button">☰</button><strong id="pageTitle"></strong><span id="localStatus" class="status"></span><select id="platform"></select><button id="prefs" type="button">⚙</button></header>
-<main class="view" id="view"><section class="workspace"><h2>NOC GPT V4.8.2</h2><p class="muted" role="status">იტვირთება… თუ ეს შეტყობინება არ გაქრა, განაახლეთ გვერდი და შეამოწმეთ ბრაუზერის Console.</p><noscript><p>JavaScript საჭიროა ინტერფეისის გასაშვებად.</p></noscript></section></main>
+<main class="view" id="view"><section class="workspace"><h2>NOC GPT V5.0</h2><p class="muted" role="status">იტვირთება… თუ ეს შეტყობინება არ გაქრა, განაახლეთ გვერდი და შეამოწმეთ ბრაუზერის Console.</p><noscript><p>JavaScript საჭიროა ინტერფეისის გასაშვებად.</p></noscript></section></main>
 </div>
 </div>
 <dialog id="dialog"><header class="row spread"><h2 id="dialogTitle"></h2><button id="closeDialog" aria-label="Close">×</button></header><div class="dialog-body" id="dialogBody"></div><footer class="row spread"><span id="dialogStatus" role="status" class="muted"></span><button class="primary" id="dialogSave"></button></footer></dialog>
@@ -1755,6 +1755,118 @@ function chat48Prior(history){return [...history].reverse().find(m=>m.role==='as
 function chat48BareComment(q){return /^(?:გთხოვ[, ]*)?(?:ჯირა(?:ს|ზე)?\s+)?(?:კომენტარი\s*(?:დამიწერე|მომიმზადე|დაწერე)?|დამიწერე\s+(?:ჯირა(?:ს|ზე)?\s+)?კომენტარი|(?:write|draft|prepare)\s+(?:a\s+)?(?:jira\s+)?comment|jira comment)[\s.!?]*$/i.test(q.trim());}
 function chat48Range(s){const f=new Intl.DateTimeFormat('ka-GE',{timeZone:'Asia/Tbilisi',dateStyle:'short',timeStyle:'medium'});return f.format(s.from)+' — '+f.format(s.to)+' (თბილისის დრო)';}
 function chat48Planner(){const order=options.preferred==='groq'?['groq','gemini']:['gemini','groq'];return order.find(p=>canSend(p,'text')&&options[p].evidence&&validModel(options[p].model));}
+// NOC V5 shared relevance and adaptive priority. Hints rank candidates; they are not operational evidence.
+const noc5Domains=[
+ ['withdraw',/withdraw(?:al|als)?|payouts?|გატან/i],
+ ['deposit',/deposits?|დეპოზიტ|ჩარიცხ/i],
+ ['payment',/payments?|financial transaction|wallet|გადახდ|ტრანზაქცი/i],
+ ['kafka',/kafka|consumer\s*(?:offset|lag|group)|under.replicated|broker|msk/i],
+ ['redis',/redis|elasticache/i],
+ ['auth',/\bauth\b|authentication|login|sign.?in|ავტორიზაცი|ლოგინ/i],
+ ['registration',/registrat|sign.?up|sda|veriff|verification|რეგისტრაცი|ვერიფიკაცი|\botp\b/i],
+ ['database',/\brds\b|database|postgres|clickhouse|mysql|deadlock|მონაცემთა ბაზ|\bdb\b/i],
+ ['coin',/loyalty|\bcoin\b|rewards?|ლოიალ|ქოინ/i],
+ ['games',/aviator|ingames?|\brgs\b|game rounds?|bet settlement|თამაშ/i],
+ ['risk',/\brisk\b|fraud|compliance|aml|რისკ/i],
+ ['cdc',/\bcdc\b|kafka.connect|connector|debezium/i],
+ ['infra',/infrastructure|infra\b|kubernetes|\becs\b|\bec2\b|\bk8s\b|ინფრასტრუქტურ/i],
+];
+const noc5RoleRules=[
+ ['time-lag',/estimated.time.lag|time.lag|lag.seconds/i],
+ ['offset-lag',/offset.lag|consumer.lag|consumer.offset/i],
+ ['replication',/under.replicated|replication|replica|partition/i],
+ ['throughput',/throughput|bytes.in|bytes.out|messages.per|request.rate|requests.per|\brps\b|\btps\b|ტრაფიკ/i],
+ ['cpu',/\bcpu\b|processor.utilization/i],
+ ['disk',/disk|storage|free.space|iops/i],
+ ['memory',/memory|\bram\b|heap/i],
+ ['connections',/connections?|connected|clients?|sessions?/i],
+ ['detail',/reason|detail|failed.*reject|reject.*failed|cancelled.*withdraw|error.code|failure.cause|ლოგ|უარყოფის მიზეზ/i],
+ ['aggregate',/breakdown|outcomes?|by.provider|per.provider|for.each.provider|total.*transaction|transaction.*count|სტატისტიკ/i],
+ ['latency',/latency|duration|response.time|p95|p99|დაყოვნ/i],
+ ['errors',/error|fail|reject|timeout|deadlock|exception|შეცდომ|წარუმატებლ/i],
+ ['success',/success|completed|approved|conversion|წარმატებ/i],
+ ['availability',/availability|health|last.payment|stopped|up.time|down.time|ხელმისაწვდომ|გაჩერებ/i],
+ ['volume',/count|total|rate|volume|რაოდენობ/i],
+];
+const noc5Stop=new Set(('investigate investigation research full fully complete check examine analyze analyse analysis verify verified evidence native tool calling hybrid rag strict validation dashboard dashboards grafana query queries panel panels metric metrics data status monitoring last past minutes minute hours hour time all each relevant independent independently professional noc jira comment output results setantabet setanta platform service system problem observed current request please show use compare findings only perform provide determine ჩამოაყალიბე ჩაატარე სრულფასოვანი კვლევა გამოიკვლიე შეამოწმე გადაამოწმე დამოუკიდებლად შესაბამისი მხოლოდ ყველა ბოლო წუთის განმავლობაში შედეგების მონაცემები მონაცემების კომენტარი დასკვნა ქართული ხარისხი სისტემა მდგომარეობა გამოიყენე მოამზადე დაწერე რაოდენობა მაჩვენებელი თითოეული').split(/\s+/));
+function noc5Tokens(t){return [...new Set(String(t||'').normalize('NFKC').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(x=>x.length>=3&&!noc5Stop.has(x)&&!/^[0-9]+$/.test(x)))];}
+function noc5DomainSet(text){return noc5Domains.filter(([,r])=>r.test(String(text||''))).map(([k])=>k);}
+function noc5Roles(text){return noc5RoleRules.filter(([,r])=>r.test(String(text||''))).map(([k])=>k);}
+function noc5MainRole(text){return noc5Roles(text)[0]||'other';}
+function noc5Profile(topic,context=''){
+ topic=String(topic||'').replace(/SQL(?:-ის)?[^.\n]{0,45}(?:ავტორიზაცი[ა-ჰ]*|authorization|approval)/gi,'SQL').replace(/(?:one.time|ერთჯერად[იი]?)\s+(?:ავტორიზაცი[ა-ჰ]*|authorization)/gi,'');
+ let domains=noc5DomainSet(topic);
+ // Context can supply a service for a generic incident ID, not override an explicit request.
+ if(!domains.length)domains=noc5DomainSet(context);
+ if(domains.includes('withdraw')||domains.includes('deposit'))domains=domains.filter(x=>x!=='payment');
+ if(domains.some(x=>x!=='infra'))domains=domains.filter(x=>x!=='infra');
+ // Kafka broker/consumer requests can mention Loyalty as a consumer label, not a business coin study.
+ if(domains.includes('kafka')&&!/coin|reward|ლოიალ/i.test(topic))domains=domains.filter(x=>x!=='coin');
+ const anchors=noc5Tokens(topic+' '+(!noc5Tokens(topic).length||!noc5DomainSet(topic).length?context:'')).filter(x=>!['cpu','disk','memory','lag','broker','errors','error','latency','success','failed','rejected','throughput','through','partition','partitions','status','provider','providers','transactions','transaction','consumer','offset','usage','rate','count','duration','replicated','estimated','replication'].includes(x));
+ const roles=noc5Roles(topic);
+ const defaults={withdraw:['aggregate','detail'],deposit:['aggregate','detail'],payment:['aggregate','detail','success','latency'],kafka:['offset-lag','time-lag','replication','cpu','disk','throughput'],redis:['memory','connections','replication','errors'],auth:['success','errors','latency'],registration:['success','errors','latency'],database:['cpu','disk','connections','latency','errors'],coin:['volume','success','errors'],games:['availability','errors','latency','throughput'],risk:['aggregate','detail'],cdc:['offset-lag','errors','throughput'],infra:['cpu','memory','disk','availability']};
+ const primary=new Set(domains.flatMap(d=>defaults[d]||[]));
+ // For an explicit Kafka throughput/CPU request, coverage still checks all requested dimensions.
+ const required=[...new Set([...roles,...(roles.length<2||/full|comprehensive|სრულფასოვან/i.test(topic)||domains.some(d=>d==='withdraw'||d==='deposit')?[...primary]:[])])];
+ return {domains,anchors:anchors.slice(0,40),required:required.slice(0,12),topic:String(topic||'')};
+}
+function noc5Compatible(wanted,found){
+ if(wanted===found)return true;
+ if((wanted==='withdraw'||wanted==='deposit')&&found==='payment')return true;
+ if(wanted==='payment'&&['withdraw','deposit'].includes(found))return true;
+ if(wanted==='registration'&&found==='auth'||wanted==='auth'&&found==='registration')return true;
+ if(wanted==='cdc'&&found==='kafka'||wanted==='kafka'&&found==='cdc')return true;
+ return false;
+}
+function noc5Assess(profile,{title='',parent='',uid='',tags=[],pinned=false}={},stage='dashboard'){
+ const label=[title,uid,...(Array.isArray(tags)?tags:[])].join(' '),text=label+' '+parent;
+ const own=noc5DomainSet(label),all=noc5DomainSet(text),roles=noc5Roles(title);
+ const words=new Set(noc5Tokens(text));const overlaps=profile.anchors.filter(x=>words.has(x));
+ const direct=profile.domains.some(d=>all.includes(d));
+ const compatible=profile.domains.some(d=>all.some(x=>noc5Compatible(d,x)));
+ const inDirection=profile.domains.filter(d=>d==='withdraw'||d==='deposit');
+ const opposite=inDirection.length===1?(inDirection[0]==='withdraw'?'deposit':'withdraw'):'';
+ // Explicit pin overrides the semantic filter, only after Bridge has validated identity/allowlist.
+ if(pinned)return {ok:true,score:180+overlaps.length*5,role:noc5MainRole(title),reason:'explicit or incident-linked target'};
+ if(opposite&&all.includes(opposite)&&!all.includes(inDirection[0]))return {ok:false,score:0,role:noc5MainRole(title),reason:'opposite transaction direction'};
+ if(profile.domains.length){
+  if(!compatible){if(all.some(d=>d!=='infra')||!overlaps.length)return {ok:false,score:0,role:noc5MainRole(title),reason:'different domain or no topic anchor'};}
+  if(stage==='panel'&&inDirection.length===1&&!all.includes(inDirection[0]))return {ok:false,score:0,role:noc5MainRole(title),reason:'transaction direction not evidenced by title'};
+  // A distinct domain in the panel title overrides a generic parent match.
+  if(stage==='panel'&&own.some(d=>!['infra','payment','coin'].includes(d))&&!profile.domains.some(w=>own.some(d=>noc5Compatible(w,d))))return {ok:false,score:0,role:noc5MainRole(title),reason:'panel domain conflicts'};
+ }else if(!overlaps.length)return {ok:false,score:0,role:noc5MainRole(title),reason:'no specific topic match'};
+ const matches=roles.filter(r=>profile.required.includes(r)).length;
+ if(stage==='panel'&&profile.required.length&&!matches&&!overlaps.length&&!own.some(d=>profile.domains.includes(d)))return {ok:false,score:0,role:noc5MainRole(title),reason:'no requested metric or anchor'};
+ const score=(direct?60:compatible?25:0)+Math.min(36,overlaps.length*9)+(stage==='panel'?matches*18:0)+(stage==='panel'&&own.some(d=>profile.domains.includes(d))?15:0);
+ return {ok:score>0,score,role:noc5MainRole(title),reason:direct?'domain match':compatible?'related domain':'specific title match'};
+}
+function noc5Observe(target,data){
+ const roles=[...(target.roles||[target.role||noc5MainRole(target.title||target.label)])];
+ const positive=Array.isArray(data?.series)&&data.series.some(s=>Array.isArray(s)&&s.some(p=>Array.isArray(p)&&Number.isFinite(p[1])&&p[1]>0));
+ const adverse=roles.some(r=>['errors','offset-lag','time-lag','replication'].includes(r))&&positive;
+ const tables=Array.isArray(data?.aggregateRows?.rows)?data.aggregateRows.rows:[];
+ const failed=tables.some(row=>Object.entries(row||{}).some(([k,v])=>/^(rejected|failed|cancelled|errors)$/i.test(k)&&typeof v==='number'&&v>0));
+ const detail=Array.isArray(data?.correlation)&&data.correlation.some(t=>t?.groups?.some(g=>g.records>0&&/reject|fail|cancel/i.test(g.status)));
+ if(tables.length){roles.push('aggregate');for(const row of tables){const keys=Object.keys(row||{}).join(' ');if(/success|completed/i.test(keys))roles.push('success');if(/rejected|failed|errors/i.test(keys))roles.push('errors');if(/records|count|transactions|attempts/i.test(keys))roles.push('volume');}}
+ if(Array.isArray(data?.correlation)&&data.correlation.some(t=>t?.groups?.length))roles.push('detail');
+ return {signal:!!(adverse||failed||detail),roles:[...new Set(roles)],rows:tables.length>0,detail:!!detail};
+}
+function noc5RankTargets(targets,profile){
+ const covered=new Set(targets.filter(t=>t.done||t.state==='verified').flatMap(t=>t.observation?.roles||t.roles||[t.role||noc5MainRole(t.title||t.label)]));
+ const staged=new Set(targets.filter(t=>t.staged||t.state==='staged').flatMap(t=>t.observation?.roles||t.roles||[t.role||noc5MainRole(t.title||t.label)]));
+ const investigated=targets.filter(t=>t.observation?.signal);
+ return targets.filter(t=>!t.done&&t.state!=='verified'&&t.state!=='blocked'&&!t.attempted).map(t=>{
+  const roles=t.roles||[t.role||noc5MainRole(t.title||t.label)];const missing=roles.filter(r=>profile.required.includes(r)&&!covered.has(r)&&!(t.sql&&staged.has(r))).length;
+  const follow=investigated.length&&roles.some(r=>['detail','errors','replication','time-lag','availability','latency','aggregate'].includes(r)&&!covered.has(r));
+  const duplicate=roles.every(r=>covered.has(r))?35:0;
+  return {target:t,priority:(t.score||0)+missing*45+(follow?22:0)-duplicate};
+ }).sort((a,b)=>b.priority-a.priority);
+}
+function noc5Coverage(targets,profile){
+ const covered=new Set(targets.filter(t=>t.done||t.state==='verified').flatMap(t=>t.observation?.roles||t.roles||[t.role||noc5MainRole(t.title||t.label)]));
+ return {covered:[...covered],missing:profile.required.filter(r=>!covered.has(r))};
+}
+
 function chat48MetricValid(m,c,s){
  if(!m||m.uid!==c.uid||m.panel!==c.panel||m.ref!==c.ref||m.from!==s.from||m.to!==s.to||!Array.isArray(m.series))return false;
  if(m.series.some(a=>!Array.isArray(a)||a.some(p=>!Array.isArray(p)||p.length!==2||!Number.isFinite(p[1])||(p[0]!==null&&(!Number.isFinite(p[0])||p[0]<s.from||p[0]>s.to)))))return false;
@@ -1767,7 +1879,7 @@ async function chat48ReadMetric(s,c,signal,manual=false){
  if(!manual&&(c.sql||!c.approved))throw Error('Exact local approval required');
  const m=await chat48Call(s,'research_metric',c.connection,{uid:c.uid,panel:c.panel,ref:c.ref,sha256:c.sha256,from:s.from,to:s.to},signal);
  if(!chat48MetricValid(m,c,s))throw Error('Metric identity, time window or usable data mismatch');
- const e=chat48Add(s,'Grafana metric · '+c.label,v46MetricEvidence(m));s.metrics.push({id:e.id,data:m,connection:c.connection});c.state='verified';return e;
+ const e=chat48Add(s,'Grafana metric · '+c.label,v46MetricEvidence(m));s.metrics.push({id:e.id,data:m,connection:c.connection});c.state='verified';c.observation=noc5Observe(c,m);return e;
 }
 async function chat48Stage(s,c,signal){
  await chat48Call(s,'research_stage',c.connection,{uid:c.uid,panel:c.panel,ref:c.ref,sha256:c.sha256,minutes:s.minutes},signal);c.state='staged';
@@ -1778,7 +1890,7 @@ async function chat48Choose(s,items,action,external,signal,trace){
  if(p&&items.length>1){
   try{
    const candidates=items.slice(0,30).map(i=>({action,label:i.label||i.title,connection:i.connection,params:{uid:i.uid,...(i.panel!==undefined?{panel:i.panel,ref:i.ref}:{})}}));
-   const reply=await v45Native(p,s.topic,candidates,[...s.evidence,...s.knowledge.map(e=>({...e,local:true}))].slice(0,14),AbortSignal.any([signal,AbortSignal.timeout(20000)]));
+   const reply=await v45Native(p,s.topic+(s.profile?'\nCoverage to investigate: '+noc5Coverage(s.targets,s.profile).missing.join(', '):''),candidates,[...s.evidence,...s.knowledge.map(e=>({...e,local:true}))].slice(0,14),AbortSignal.any([signal,AbortSignal.timeout(20000)]));
    if(v45Select(reply,candidates)){trace.push('Native tool selection · '+action+(reply.returnedCalls>1?' · one approved candidate selected; remaining calls ignored':''));return reply.args.index;}
    trace.push('Tool planner · no candidate requested; ranked local selection · '+action);
   }catch(e){signal.throwIfAborted();if(['400','401','403','404','safety stop','provider stopped','planner unauthorized'].includes(e.code))s.plannerRejected=true;trace.push('Tool planner fallback · '+providerErrorLabel(e)+(s.plannerRejected?' · local selection for remaining checks':''));}
@@ -1786,7 +1898,8 @@ async function chat48Choose(s,items,action,external,signal,trace){
  return 0;
 }
 async function chat48Research(s,depth,external,signal,trace){
- const maxPanels=depth==='deep'?6:depth==='instant'?2:4,maxMetrics=depth==='deep'?6:depth==='instant'?2:4;
+ const maxPanels=depth==='deep'?8:depth==='instant'?3:5,maxMetrics=depth==='deep'?10:depth==='instant'?3:6;
+ s.depth=depth;
  const deadline=AbortSignal.any([signal,AbortSignal.timeout(depth==='deep'?200000:depth==='instant'?60000:130000)]);
  const call=(a,c,p)=>chat48Call(s,a,c,p,deadline);
  const gap=(name,e)=>{signal.throwIfAborted();s.gaps.push(clean(redact(name+' · '+(e.message||e)),450));};
@@ -1794,15 +1907,15 @@ async function chat48Research(s,depth,external,signal,trace){
  try{
   chat48Progress('კვლევა · კავშირების შემოწმება');
   const connections=await call('connections','',{}),grafana=connections.filter(c=>c.type==='grafana'),pd=connections.filter(c=>c.type==='pagerduty');const linked=new Map(),catalog=new Map();
-  const link=(c,uid,panel)=>{if(c&&uid&&grafana.some(x=>x.id===c))linked.set(c+'|'+uid,{connection:c,uid,panel});};
+  const link=(c,uid,panel,pinned=false)=>{if(c&&uid&&grafana.some(x=>x.id===c)){const k=c+'|'+uid,old=linked.get(k);linked.set(k,{connection:c,uid,panel:Number.isInteger(panel)?panel:old?.panel,pinned:pinned||!!old?.pinned});}};
   let incident=search.match(/\bQ[A-Z0-9]{10,20}\b/)?.[0]||(search.match(/(?:incident|pagerduty|ინციდენტი)\s+([PQ][A-Z0-9]{4,39})\b/i)?.[1]||'');
   let incidentConn='';
   const urls=[...new Set((search.match(/https:\/\/[^\s<>"`]+/gi)||[]).map(u=>u.replace(/[\])},.;]+$/,'')))].slice(0,8);
-  if(urls.length)try{const links=await call('classify_links','',{urls});for(const l of links){if(l.kind==='grafana')link(l.connection,l.uid,l.panel);if(l.kind==='incident'&&l.connection){incident=l.id;incidentConn=l.connection;}if(l.browser&&l.href&&!['grafana','incident'].includes(l.kind)){try{const r=await call('inspect_source','',{url:l.href});chat48Add(s,'დამტკიცებული გვერდი · '+l.kind+' (მოწოდებული კონტენტი, არა მეტრიკა)',JSON.stringify(r));}catch(e){gap('Browser source',e);}}}}catch(e){gap('Link validation',e);}
+  if(urls.length)try{const links=await call('classify_links','',{urls});for(const l of links){if(l.kind==='grafana')link(l.connection,l.uid,l.panel,true);if(l.kind==='incident'&&l.connection){incident=l.id;incidentConn=l.connection;}if(l.browser&&l.href&&!['grafana','incident'].includes(l.kind)){try{const r=await call('inspect_source','',{url:l.href});chat48Add(s,'დამტკიცებული გვერდი · '+l.kind+' (მოწოდებული კონტენტი, არა მეტრიკა)',JSON.stringify(r));}catch(e){gap('Browser source',e);}}}}catch(e){gap('Link validation',e);}
   chat48Progress('კვლევა · PagerDuty კონტექსტი');
   if(/ყველა.*(?:ალერტ|ინციდენტ)|(?:all|active) (?:alerts|incidents)/i.test(search))try{const a=await call('auto_read','',{});chat48Add(s,'ავტომატური კვლევის რიგი (ისტორია, არა მიმდინარე alert state)',JSON.stringify({lastScan:a.lastAt,jobs:(a.jobs||[]).filter(j=>j.platform===s.scope).slice(-20).map(j=>({title:j.title,state:j.state,created:j.created,source:j.source}))}));}catch(e){gap('Automatic queue',e);}
   for(const p of pd.filter(p=>!incidentConn||p.id===incidentConn).slice(0,2))try{
-   if(incident){const r=await call('incident_context',p.id,{id:incident,depth});if(r.incident?.id!==incident)throw Error('Incident identity mismatch');context+=' '+r.incident.title+' '+(r.incident.service||'');for(const l of r.links||[])if(l.kind==='grafana')link(l.connection,l.uid,l.panel);for(const t of r.targets||[])link(t.grafana,t.uid,t.panel);chat48Add(s,'PagerDuty incident context (workflow, not recovery)',JSON.stringify(r));break;}
+   if(incident){const r=await call('incident_context',p.id,{id:incident,depth});if(r.incident?.id!==incident)throw Error('Incident identity mismatch');context+=' '+r.incident.title+' '+(r.incident.service||'');for(const l of r.links||[])if(l.kind==='grafana')link(l.connection,l.uid,l.panel,true);for(const t of r.targets||[])link(t.grafana,t.uid,t.panel,true);chat48Add(s,'PagerDuty incident context (workflow, not recovery)',JSON.stringify(r));break;}
    else{const r=await call('incidents',p.id,{status:'active',since:new Date(s.to-7*86400000+1000).toISOString(),until:new Date(s.to).toISOString()});const all=/ყველა.*(?:ალერტ|ინციდენტ)|(?:all|active) (?:alerts|incidents)/i.test(search);const related=(r.items||[]).filter(i=>all||v46Score(i.title+' '+i.service,search)>=3).slice(0,12);if(related.length){context+=' '+related.map(i=>i.title).join(' ');chat48Add(s,'PagerDuty related active incidents',JSON.stringify({items:related,more:r.more,scope:'bounded returned active-status list'}));}else s.gaps.push('PagerDuty: შესაბამისი აქტიური ინციდენტი არ მოიძებნა; ეს არ ადასტურებს სისტემის ჯანმრთელობას.');}
   }catch(e){gap('PagerDuty '+p.id,e);}
   if(incident&&!s.evidence.some(e=>e.label.startsWith('PagerDuty incident')))s.gaps.push('მითითებული ინციდენტის იდენტიფიკაცია ვერ დადასტურდა.');
@@ -1814,8 +1927,8 @@ async function chat48Research(s,depth,external,signal,trace){
   // Only approved links from retrieved runbooks can inform discovery, not authorize execution.
   const kbUrls=[...new Set(s.knowledge.flatMap(e=>e.text.match(/https:\/\/[^\s<>"`]+/gi)||[]))].slice(0,8);
   if(kbUrls.length)try{for(const l of await call('classify_links','',{urls:kbUrls}))if(l.kind==='grafana')link(l.connection,l.uid,l.panel);}catch(e){gap('Runbook link discovery',e);}
-  const concept=livePlan(context),extra=/withdraw|payout|deposit|გატან|დეპოზიტ/i.test(context)?' payments payment wallet transaction lifecycle provider':'';
-  const query=context+' '+concept.items.map(x=>x.q).join(' ')+extra;
+  const profile=s.profile=noc5Profile(search,context);
+  trace.push('V5.0 relevance · '+(profile.domains.join(', ')||'specific title anchors')+' · requested checks: '+profile.required.join(', '));
   chat48Progress('კვლევა · Dashboard-ებისა და Alert Rule-ების მოძიება');
   for(const c of grafana.slice(0,4)){
    try{const rules=await call('research_alerts',c.id,{q:context.slice(0,300)});for(const a of rules.items||[])if(a.score>=2&&a.dashboardUid)link(c.id,a.dashboardUid,a.panelId);}catch(e){gap('Alert rule catalog',e);}
@@ -1823,34 +1936,65 @@ async function chat48Research(s,depth,external,signal,trace){
   }
   for(const [k,l] of linked)if(!catalog.has(k))catalog.set(k,{...l,title:l.uid});
   if(plan.uid)for(const c of grafana)if(!catalog.has(c.id+'|'+plan.uid))catalog.set(c.id+'|'+plan.uid,{connection:c.id,uid:plan.uid,title:plan.uid});
-  let shortlist=[...catalog.values()].map(d=>({...d,score:v46Score(d.title+' '+d.uid+' '+(d.folder||'')+' '+(d.tags||[]).join(' '),query)+(linked.has(d.connection+'|'+d.uid)?150:0)+(plan.uid===d.uid?150:0)})).sort((a,b)=>b.score-a.score);
-  // No ungrounded metrics: zero lexical matches need a permitted planner; otherwise expose the gap.
-  if(!shortlist.some(d=>d.score>0)&&!(external&&chat48Planner())){s.gaps.push('შესაბამისი Dashboard ვერ შეირჩა; დააზუსტე სერვისი, შეცდომა ან Dashboard-ის სათაური.');shortlist=[];}
-  else if(shortlist.some(d=>d.score>0))shortlist=shortlist.filter(d=>d.score>0);
+  let shortlist=[...catalog.values()].map(d=>{const match=noc5Assess(profile,{title:d.title,uid:d.uid,tags:d.tags,pinned:!!linked.get(d.connection+'|'+d.uid)?.pinned||plan.uid===d.uid},'dashboard');return {...d,score:match.score,eligible:match.ok};}).filter(d=>d.eligible).sort((a,b)=>b.score-a.score);
   if(plan.uid)shortlist=shortlist.filter(d=>d.uid===plan.uid);
-  trace.push('Dashboard catalog · '+catalog.size+' · relevant '+shortlist.length);
+  if(!shortlist.length)s.gaps.push('რელევანტური Dashboard ვერ დადასტურდა; საჭიროა უფრო კონკრეტული სერვისი ან პირდაპირი Dashboard UID.');
+  trace.push('Dashboard catalog · '+catalog.size+' · relevant '+shortlist.length,'V5.0 relevance gate · excluded '+(catalog.size-shortlist.length)+' dashboard candidates');
   for(let i=0;i<maxPanels&&shortlist.length;i++){
-   const ix=await chat48Choose(s,shortlist,'panels',external,deadline,trace),d=shortlist.splice(Math.max(0,ix),1)[0];
+   const eligible=shortlist.slice(0,Math.min(6,shortlist.length));const ix=await chat48Choose(s,eligible,'panels',external,deadline,trace),d=shortlist.splice(Math.max(0,ix),1)[0];
    try{const panels=await call('panels',d.connection,{uid:d.uid});
     for(const p of panels){if(plan.panelIds.length&&!plan.panelIds.includes(p.id)&&plan.uid===d.uid)continue;for(const t of p.targets||[]){
      if(t.redis||!t.sha256||plan.exactTargets.length&&plan.uid===d.uid&&!plan.exactTargets.some(x=>x.panel===p.id&&x.ref===t.ref))continue;
-     const c={connection:d.connection,uid:d.uid,panel:p.id,ref:t.ref,sha256:t.sha256,sql:!!t.sql,approved:!!t.approved,label:d.title+' · '+p.title+' / '+t.ref,state:t.approved?'ready':'needs approval',score:v46Score(p.title,query)*4+Math.min(30,d.score)+(linked.get(d.connection+'|'+d.uid)?.panel===p.id?150:0)+(/breakdown|failed|rejected|error|reason|detail|count|success|latency|lag|status|outcomes/i.test(p.title)?3:0)};
+     const pinned=(plan.uid===d.uid&&(!plan.panelIds.length||plan.panelIds.includes(p.id))&&(plan.panelIds.length>0||plan.exactTargets.length>0))||(linked.get(d.connection+'|'+d.uid)?.pinned&&linked.get(d.connection+'|'+d.uid)?.panel===p.id);
+     const relevant=noc5Assess(profile,{title:p.title,parent:d.title,uid:'',pinned},'panel');if(!relevant.ok)continue;
+     const roles=noc5Roles(p.title),c={connection:d.connection,uid:d.uid,panel:p.id,ref:t.ref,sha256:t.sha256,sql:!!t.sql,approved:!!t.approved,label:d.title+' · '+p.title+' / '+t.ref,title:p.title,role:relevant.role,roles:roles.length?roles:[relevant.role],state:t.approved?'ready':'needs approval',score:relevant.score+Math.min(25,d.score/5)};
+
      if(!s.targets.some(x=>chat48TargetKey(x)===chat48TargetKey(c)))s.targets.push(c);
     }}
    }catch(e){gap(d.title,e);}
   }
-  s.targets.sort((a,b)=>b.score-a.score);s.targets=s.targets.slice(0,24);
-  chat48Progress('კვლევა · დამტკიცებული Query-ების შესრულება');
-  let ready=s.targets.filter(t=>t.approved&&!t.sql);
-  for(let i=0;i<maxMetrics&&ready.length;i++){const ix=await chat48Choose(s,ready,'metric',external,deadline,trace),c=ready.splice(Math.max(0,ix),1)[0];try{await chat48ReadMetric(s,c,deadline);trace.push('Verified · '+clean(c.label,180));}catch(e){c.state='blocked';gap(c.label,e);}}
-  for(const c of s.targets.filter(t=>t.sql).slice(0,2)){try{await chat48Stage(s,c,deadline);trace.push('SQL staged, NOT executed · '+clean(c.label,180));}catch(e){gap('SQL review '+c.label,e);}}
+  s.targets=noc5RankTargets(s.targets,profile).map(x=>x.target).slice(0,48);
+  trace.push('V5.0 relevant saved query candidates · '+s.targets.length);
+  chat48Progress('კვლევა · ადაპტური შემოწმება');
+  await noc5Adaptive(s,maxMetrics,depth==='deep'?4:2,external,deadline,trace);
+
  }catch(e){gap('კვლევის შეზღუდვა',e);}
  signal.throwIfAborted();
+}
+async function noc5Adaptive(s,maxMetrics,maxSql,external,signal,trace){
+ const profile=s.profile||noc5Profile(s.topic),initial=s.metrics.length;
+ const gap=(c,e)=>{signal.throwIfAborted();s.gaps.push(clean(redact(c.label+' · '+(e.message||e)),450));};
+ for(let i=0;i<maxMetrics;i++){
+  signal.throwIfAborted();
+  const ranked=noc5RankTargets(s.targets,profile).filter(x=>x.target.approved&&!x.target.sql);
+  if(!ranked.length)break;
+  const covered=noc5Coverage(s.targets,profile);
+  // Once requested coverage is complete, further checks require a signal or missing information.
+  if(i>=2&&profile.required.length&&!covered.missing.length&&!s.targets.some(t=>t.observation?.signal))break;
+  const choices=ranked.filter(x=>x.priority>=ranked[0].priority-35).slice(0,5).map(x=>x.target);
+  const ix=await chat48Choose(s,choices,'metric',external,signal,trace);const c=choices[Math.max(0,ix)];
+  if(!c)break;
+  c.attempted=true;
+  try{await chat48ReadMetric(s,c,signal);trace.push('Verified · '+clean(c.label,180));if(c.observation.signal)trace.push('Adaptive research · follow-up evidence requested for observed nonzero signal');}
+  catch(e){c.state='blocked';gap(c,e);}
+ }
+ const already=s.targets.filter(t=>t.state==='staged').length;
+ for(let i=0;i<Math.max(0,maxSql-already);i++){
+  const covered=noc5Coverage(s.targets,profile),stagedRoles=new Set(s.targets.filter(t=>t.state==='staged').flatMap(t=>t.roles||[]));
+  const ranked=noc5RankTargets(s.targets,profile).filter(({target:t})=>t.sql&&t.state!=='staged'&&(!stagedRoles.size||!t.roles?.every(r=>stagedRoles.has(r)||covered.covered.includes(r)))&&(!s.metrics.length||!profile.required.length||t.roles?.some(r=>covered.missing.includes(r))||s.targets.some(t=>t.observation?.signal)));
+  if(!ranked.length)break;
+  const c=ranked[0].target;
+  c.attempted=true;
+  try{await chat48Stage(s,c,signal);trace.push('SQL staged, NOT executed · '+clean(c.label,180));}
+  catch(e){c.state='blocked';gap(c,e);}
+ }
+ const coverage=noc5Coverage(s.targets,profile);
+ trace.push('V5.0 adaptive coverage · new verified '+(s.metrics.length-initial)+' · checked '+(coverage.covered.join(', ')||'none')+' · pending '+(coverage.missing.join(', ')||'none'));
 }
 function chat48Sources(s){
  const result=[...s.evidence];
  if(s.metrics.length){const joined=v46Reconcile(s.metrics);if(joined.length)result.push(chat48Source('E800','კორელაცია · რაოდენობების თანხვედრა (ფილტრები დამატებით შესამოწმებელია)',JSON.stringify(joined)));}
- result.push(chat48Source('E900','კვლევის დრო და შეზღუდვები',[chat48Range(s),'დადასტურებული Query: '+s.metrics.length,'დარჩენილი Query კანდიდატები: '+s.targets.filter(t=>t.state!=='verified').length,...s.gaps.slice(0,12),s.targets.some(t=>t.sql&&t.state!=='verified')?'SQL არ შესრულებულა ავტომატურად; საჭიროა ერთჯერადი ავტორიზაცია.':'','დაუდასტურებელი მიზეზი, გავლენა და აღდგენა არ უნდა გამოცხადდეს დადასტურებულად.'].filter(Boolean).join('\n')));
+ result.push(chat48Source('E900','კვლევის დრო და შეზღუდვები',[chat48Range(s),'დადასტურებული Query: '+s.metrics.length,'დარჩენილი Query კანდიდატები: '+s.targets.filter(t=>t.state!=='verified').length,...s.gaps.slice(0,12),...(s.profile?['V5 დაფარვა: '+(noc5Coverage(s.targets,s.profile).covered.join(', ')||'არცერთი'),'V5 გადასამოწმებელია: '+(noc5Coverage(s.targets,s.profile).missing.join(', ')||'არცერთი')]:[]),s.targets.some(t=>t.sql&&t.state!=='verified')?'SQL არ შესრულებულა ავტომატურად; საჭიროა ერთჯერადი ავტორიზაცია.':'','დაუდასტურებელი მიზეზი, გავლენა და აღდგენა არ უნდა გამოცხადდეს დადასტურებულად.'].filter(Boolean).join('\n')));
  return [...result.filter(e=>!['E800','E900'].includes(e.id)).slice(0,17),...result.filter(e=>['E800','E900'].includes(e.id)),...s.knowledge.slice(0,5)].slice(0,24);
 }
 // V4.8.1: concise source-grounded analysis even when an external model is unavailable.
@@ -2000,16 +2144,42 @@ function chat485TableText(r){
  if(!entries.some(([k])=>/^(success %|success rate)$/i.test(k))&&Number.isSafeInteger(success)&&Number.isSafeInteger(terminal)&&success>=0&&terminal>0&&success<=terminal)vals.push('გამოთვლილი წარმატება (SUCCESS / terminal attempts): '+String(Number((100*success/terminal).toFixed(2)))+'%');
  return dims.join(', ')+' — '+vals.join(', ')+'. მხოლოდ დაბრუნებულ აგრეგატში.';
 }
-function chat485MetricClaim(e,line,index,partial){
+function noc5MetricSeries(line){
  const m=line.match(/(?:last|ბოლო)\s+(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*·\s*min\s+(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*·\s*max\s+(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)(?:\s*·\s*mean\s+(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?))?\s*$/i);
- if(!m)return '';
- const [last,min,max,mean]=m.slice(1).map(v=>v===undefined?null:Number(v));if(![last,min,max].every(Number.isFinite)||min>last||last>max)return '';
- const unit=e.text.match(/(?:პანელის ერთეული|Panel unit)\s*·\s*([^\n]+)/i)?.[1];
- const unitLabel=unit&&/^[A-Za-z%/ _-]{1,30}$/.test(unit)?' (პანელის ერთეული: '+unit+')':' (ერთეული დაუზუსტებელია)';
- const prefix=clean(redact(chat481MetricName(e)),140)+' / სერია '+index+unitLabel;
- const latest=min===0&&max===0?' დაბრუნებული ნიმუშები ნულოვანია.':last===0?' ბოლო დაბრუნებული ნიმუში ნულია, თუმცა დიაპაზონში არანულოვანი მნიშვნელობაც დაფიქსირდა.':' ბოლო დაბრუნებული ნიმუში არანულოვანია.';
- return prefix+': დიაპაზონი '+String(min)+'–'+String(max)+', ბოლო '+String(last)+(Number.isFinite(mean)&&mean>=min&&mean<=max?', საშუალო '+String(mean):'')+'.'+latest+(partial?' შედეგი ნაწილობრივი ან ნედლია.':'');
+ if(!m)return null;const [last,min,max,mean]=m.slice(1).map(v=>v===undefined?null:Number(v));
+ if(![last,min,max].every(Number.isFinite)||min>last||last>max)return null;
+ const label=line.slice(0,m.index).replace(/^#\d+\s*/,'').replace(/\s*·\s*(?:count|ნიმუშები)\s*\d+\s*·\s*$/i,'').replace(/\s*·\s*$/,'').trim();
+ return {last,min,max,mean,label};
 }
+function noc5Fmt(n){return String(n);}
+function noc5MetricText(e,rows,grouped,partial){
+ const title=clean(redact(chat481MetricName(e)),140);
+ const unit=e.text.match(/(?:პანელის ერთეული|Panel unit)\s*·\s*([^\n]+)/i)?.[1]||'';
+ const suffix=unit==='percent'?'%':unit==='s'?' წმ':unit==='ms'?' ms':unit==='Bps'?' B/s':unit==='short'||unit===''?'':/^[A-Za-z%/ _-]{1,24}$/.test(unit)?' '+unit:'';
+ const lo=Math.min(...rows.map(r=>r.min)),hi=Math.max(...rows.map(r=>r.max)),lastLo=Math.min(...rows.map(r=>r.last)),lastHi=Math.max(...rows.map(r=>r.last));
+ const range=(a,b)=>noc5Fmt(a)+(a===b?'':'–'+noc5Fmt(b))+suffix;
+ const allZero=lo===0&&hi===0,lastZero=lastLo===0&&lastHi===0;
+ let msg=title+(grouped?' (შემოწმებული სერიები)':'')+': ';
+ if(allZero)msg+='ყველა დაბრუნებული ნიმუში 0'+suffix+' იყო.';
+ else msg+='დაკვირვებულ პერიოდში მაჩვენებელი '+range(lo,hi)+' ფარგლებში მერყეობდა; '+(grouped?'სერიების ბოლო მნიშვნელობები: ':'ბოლო მნიშვნელობა: ')+range(lastLo,lastHi)+'.'+(lastZero?' ადრე დაფიქსირდა არანულოვანი მნიშვნელობა, ბოლო ნიმუში კი ნულოვანია.':'');
+ const roles=noc5Roles(title),adverse=roles.some(r=>['errors','offset-lag','time-lag'].includes(r))||/under.replicated|replication.lag/i.test(title);
+ if(adverse&&allZero&&lo>=0)msg+=' ამ მაჩვენებლის არანულოვანი მნიშვნელობა დაბრუნებულ ნიმუშებში არ დაფიქსირებულა; ეს არ ადასტურებს მთლიანი სისტემის ჯანმრთელობას.';
+ else if(adverse&&hi>0&&!lastZero&&lastLo>=0)msg+=' ბოლო ნიმუშშიც ფიქსირდება არანულოვანი მნიშვნელობა; გავლენის შეფასებისთვის საჭიროა შესაბამისი ზღვარი და კონტექსტი.';
+ else if(roles.some(r=>['cpu','disk','memory','latency','throughput','availability'].includes(r)))msg+=' ნორმასთან შესაბამისობა შეფასდეს ამ რესურსის/სერვისის ზღვრების მიხედვით.';
+ if(partial)msg+=' შედეგი ნაწილობრივი ან ტრანსფორმაციამდე ნედლია.';
+ return msg;
+}
+function noc5MetricFacts(e,partial){
+ const rows=e.text.split('\n').map(noc5MetricSeries).filter(Boolean);
+ if(!rows.length)return [];
+ // Merge only equal series labels within a single source/unit; incompatible fields remain separate.
+ const groups=new Map();for(const [i,row] of rows.entries()){
+  const key=row.label&&/^(?:Value|Series|value)$/i.test(row.label)?row.label.toLowerCase():row.label||'unknown:'+i;
+  const group=groups.get(key)||[];group.push(row);groups.set(key,group);
+ }
+ return [...groups.values()].map((group,i)=>noc5MetricText(e,group,group.length>1,partial)+(groups.size>1?' (სერია/ჯგუფი '+(i+1)+')':''));
+}
+function chat485MetricClaim(e,line,index,partial){const row=noc5MetricSeries(line);return row?noc5MetricText(e,[row],false,partial):'';}
 function chat485Catalog(sources){
  const cards=[],seen=new Set();let omitted=0,totalChars=0;
  const add=(e,kind,text)=>{if(typeof text!=='string'||!text.trim()||!/^E\d+$/.test(e.id)||e.id==='E900')return;
@@ -2050,7 +2220,7 @@ function chat485Catalog(sources){
    }
    // A table can contain incompatible column units. Do not merge table columns into a time-series metric.
    if(!tables.length&&!detail&&!e.text.includes('Correlation · grouping=')&&!/^\[\s*\{/m.test(e.text)&&!e.text.includes('Aggregate table partial.')){
-    let i=0;for(const line of e.text.split('\n')){if(!/(?:last|ბოლო)\s+-?\d/.test(line))continue;const claim=chat485MetricClaim(e,line,++i,partial);if(claim)add(e,'metric',claim);}
+    for(const claim of noc5MetricFacts(e,partial))add(e,'metric',claim);
    }
    continue;
   }
@@ -2073,24 +2243,32 @@ function chat485Header(sources,cards,omitted){
  const sql=/SQL[^\n]*(?:ავტორიზაცი|დადასტურებ|არ შესრულებულა)/i.test(t);
  const metricCount=sources.filter(e=>e.label.startsWith('Grafana metric · ')).length;
  const measurements=cards.some(c=>['metric','aggregate','detail','correlation'].includes(c.kind));
- const status=measurements?'დაბრუნებული მეტრიკებისა და ჩანაწერების საფუძველზე დაფიქსირდა ქვემოთ მოცემული ფაქტები.':metricCount?'Query შედეგი მიღებულია, თუმცა მისი ფორმატიდან სანდო ფაქტი ვერ გამოიყო.':'ცოცხალი Query-ის დადასტურებული შედეგი არ არის; სისტემის ტექნიკურ მდგომარეობაზე დასკვნა ვერ დგება.';
- const limit=[pending?'ყველა კანდიდატი Query არ შესრულებულა.':'',sql?'SQL-ის ნაწილი საჭიროებს ერთჯერად ავტორიზაციას.':'',omitted?'დაბრუნებული ფაქტების ნაწილი ანგარიშის ზომის ლიმიტის გამო არ შეჯამებულა.':'',sources.some(e=>e.label.startsWith('სქრინშოტი')||e.label.startsWith('მიმაგრებული ინფორმაცია'))?'მოწოდებული ვიზუალური/მიმაგრებული მასალა ცოცხალ მტკიცებულებად არ გამოიყენება.':'',t.includes('PagerDuty:')?'PagerDuty-ის შემოწმების ფარგლები შეზღუდულია.':'','ტექნიკური Root Cause, სრული გავლენა და აღდგენა ამ მონაცემებით ავტომატურად არ დასტურდება.'].filter(Boolean).join(' ');
- const next=sql?'დაადასტურე შესაბამისი SQL Query-ები და გააგრძელე კვლევა.':cards.some(c=>['detail','correlation','aggregate'].includes(c.kind))?'შეადარე Query-ის ფილტრები, სრული აგრეგატები და შესაბამისი დეტალები.':'შეადარე შესაბამის ზღვრებსა და წინა პერიოდს; გადაამოწმე დარჩენილი წყაროები.';
+ const status=measurements?'შემოწმებული წყაროების მიხედვით მიღებულია ქვემოთ მოცემული დაკვირვებები. მათი შეფასება ეხება მხოლოდ კვლევის ინტერვალსა და დაბრუნებულ მონაცემებს.':metricCount?'Query შედეგი მიღებულია, თუმცა მისი ფორმატიდან სანდო ფაქტი ვერ გამოიყო.':'ცოცხალი Query-ის დადასტურებული შედეგი არ არის; სისტემის ტექნიკურ მდგომარეობაზე დასკვნა ვერ დგება.';
+ const missing=t.match(/^V5 გადასამოწმებელია: (.+)$/m)?.[1];
+ const limit=[missing&&missing!=='არცერთი'?'მოთხოვნილი დაუფარავი შემოწმებები: '+missing+'.':'',pending?'ყველა კანდიდატი Query არ შესრულებულა.':'',sql?'SQL-ის ნაწილი საჭიროებს ერთჯერად ავტორიზაციას.':'',omitted?'დაბრუნებული ფაქტების ნაწილი ანგარიშის ზომის ლიმიტის გამო არ შეჯამებულა.':'',sources.some(e=>e.label.startsWith('სქრინშოტი')||e.label.startsWith('მიმაგრებული ინფორმაცია'))?'მოწოდებული ვიზუალური/მიმაგრებული მასალა ცოცხალ მტკიცებულებად არ გამოიყენება.':'',t.includes('PagerDuty:')?'PagerDuty-ის შემოწმების ფარგლები შეზღუდულია.':'','ტექნიკური Root Cause, სრული გავლენა და აღდგენა ამ მონაცემებით ავტომატურად არ დასტურდება.'].filter(Boolean).join(' ');
+ const next=sql?'დაადასტურე მხოლოდ კვლევისთვის შერჩეული SQL Query-ები და გააგრძელე კვლევა.':cards.some(c=>['detail','correlation','aggregate'].includes(c.kind))?'შეადარე Query-ის ფილტრები, სრული აგრეგატები და შესაბამისი დეტალები.':'შეადარე შესაბამის ზღვრებსა და წინა პერიოდს; გადაამოწმე დარჩენილი წყაროები.';
  return {status,range,coverage,limit,next};
 }
 function chat485RenderComment(header,selected){
- return [header.range?'კვლევის პერიოდი: '+header.range+'.':'',header.status,header.coverage?header.coverage+'.':'',...selected.map(c=>'• '+c.text),header.limit,'შემდგომი ნაბიჯი: '+header.next].filter(Boolean).join('\n');
+ return [header.range?'კვლევის პერიოდი: '+header.range+'.':'',selected.length?'შემოწმებისას დაფიქსირდა შემდეგი:':header.status,...selected.map(c=>c.text),header.limit,'შემდგომი ნაბიჯი: '+header.next].filter(Boolean).join('\n\n');
 }
 function chat485Cached(text,sources){
  // Accept only comments reconstructed from this revision's exact claim catalog and fixed boundaries.
  if(typeof text!=='string'||!text)return false;
  const {cards,omitted}=chat485Catalog(sources),header=chat485Header(sources,cards,omitted);
- const lines=text.split('\n').filter(l=>l.startsWith('• ')),selected=lines.map(l=>cards.find(c=>'• '+c.text===l));
+ const selected=text.split('\n\n').map(l=>cards.find(c=>c.text===l)).filter(Boolean);
  return selected.length>0&&selected.length<=6&&selected.every(Boolean)&&new Set(selected).size===selected.length&&chat485RenderComment(header,selected)===text;
+}
+function noc5CommentCoverage(cards,selected){
+ const order=[...selected,...cards.filter(c=>!selected.includes(c))],out=[],seen=new Set();
+ // Prioritize one observation per independent source; fill with important details.
+ for(const c of order){if(out.length>=6)break;if(!seen.has(c.source)){out.push(c);seen.add(c.source);}}
+ for(const c of order){if(out.length>=6)break;if(!out.includes(c))out.push(c);}
+ return out;
 }
 async function chat48Summarize(q,sources,scope,external,signal,trace,comment=false,preferredProvider=null){
  const {cards,omitted}=chat485Catalog(sources),header=chat485Header(sources,cards,omitted);
- const accepted={analysis:false,comment:false};let analysisCards=cards,commentCards=cards.slice(0,6),meta='V4.8.2 · მტკიცებულებებით შეზღუდული ანალიზი';
+ const accepted={analysis:false,comment:false};let analysisCards=cards,commentCards=noc5CommentCoverage(cards,[]),meta='V5.0 · მტკიცებულებებზე დაფუძნებული ანალიზი';
  if(external&&!cards.length)trace.push('AI draft skipped · no verified fact catalog; local boundaries only');
  if(external&&cards.length){
   const ids=cards.map(c=>c.id);
@@ -2107,7 +2285,7 @@ async function chat48Summarize(q,sources,scope,external,signal,trace,comment=fal
    lastProvider=g.provider;lastModel=g.model;
    const parsed=chat483ParseDraft(g.answer);
    if(!accepted.analysis){const selected=chat485Selection(parsed?.analysis,cards,60);if(selected){accepted.analysis=true;analysisCards=[...selected,...cards.filter(c=>!selected.includes(c))];}}
-   if(!accepted.comment){const selected=chat485Selection(parsed?.comment,cards,6);if(selected){accepted.comment=true;commentCards=selected;}}
+   if(!accepted.comment){const selected=chat485Selection(parsed?.comment,cards,6);if(selected){accepted.comment=true;commentCards=noc5CommentCoverage(cards,selected);}}
    if(accepted.analysis&&accepted.comment){trace.push('Structured analysis + Jira comment · accepted','Strict evidence validation · selected claim IDs only; no AI-generated facts');break;}
    trace.push('AI draft validation · '+(!accepted.analysis?'analysis: invalid/unknown/duplicate claim IDs; ':'')+(!accepted.comment?'comment: invalid/unknown/duplicate claim IDs':''));
    if(attempt===0){correction='\nRetry: use only existing card IDs, unique, non-empty arrays. No prose or numeric values.';trace.push('AI draft repair · one bounded retry');}
@@ -2115,7 +2293,7 @@ async function chat48Summarize(q,sources,scope,external,signal,trace,comment=fal
   if(accepted.analysis||accepted.comment)meta=providerTitle(lastProvider)+' · '+lastModel+' · '+(accepted.analysis&&accepted.comment?'მტკიცებულებებზე დაფუძნებული AI პრიორიტეტიზაცია':'ნაწილობრივი AI პრიორიტეტიზაცია');
   if(!accepted.analysis||!accepted.comment)trace.push('Validated fields · analysis='+accepted.analysis+', comment='+accepted.comment+' · local ranking for missing fields');
  }
- const rendered=[header.status,analysisCards.length?'მთავარი დადასტურებული დაკვირვება: '+analysisCards[0].text:'',header.coverage?header.coverage+'.':'',header.range?'კვლევის პერიოდი: '+header.range:'','მთავარი დაკვირვებები:',...analysisCards.slice(1).map(c=>'• '+c.text),!analysisCards.length?'დადასტურებული ფაქტების სია ცარიელია.':'','შეზღუდვები: '+header.limit,'შემდგომი ნაბიჯი: '+header.next].filter(Boolean).join('\n');
+ const rendered=[analysisCards.length?'მთავარი დადასტურებული დაკვირვება: '+analysisCards[0].text:header.status,header.coverage?header.coverage+'.':'',header.range?'კვლევის პერიოდი: '+header.range:'','მთავარი დაკვირვებები:',...analysisCards.slice(1).map(c=>'• '+c.text),!analysisCards.length?'დადასტურებული ფაქტების სია ცარიელია.':'','შეზღუდვები: '+header.limit,'შემდგომი ნაბიჯი: '+header.next].filter(Boolean).join('\n');
  const jira=chat485RenderComment(header,commentCards);
  return {answer:clean((comment?'':'NOC დასკვნა\n'+rendered+'\n\n')+chat481CommentHeader+'\n'+jira,30000),sources,meta,aiAccepted:accepted,aiComment:accepted.comment?jira:''};
 }
@@ -2174,7 +2352,7 @@ function chat48ReviewPanel(chatId){
  if(!sql.length)otherGroup.open=true;
  for(const c of [...sql,...other]){
   const stage=btn('Review / authorize',guard(async()=>{if(pending||locked)return;await chat48Stage(s,c,AbortSignal.timeout(16000));notice('Query მზადაა Bridge-ში განსახილველად.');render();}));
-  const execute=btn('შესრულება (დადასტურების შემდეგ)',guard(async()=>{if(pending||locked)return;const controller=new AbortController();pending={id:chatId,controller};$('platform').disabled=true;render();let r,trace=['V48 research topic · '+clean(s.topic,420),'Manual exact target execution · '+clean(c.label,220)];try{await chat48ReadMetric(s,c,controller.signal,true);r=await chat48Summarize('განაახლე კვლევა ახალი Query-ის შედეგით',chat48Sources(s),s.scope,chat48AIConsent,controller.signal,trace);}catch(e){r={answer:'Query არ შესრულდა ან შედეგი ვერ დადასტურდა: '+clean(e.message,240),sources:[],meta:'V4.8'};}finally{try{if(!locked)await commit(st=>{const ch=st.chats.find(x=>x.id===chatId&&x.platform===s.scope);if(ch&&r){ch.messages.push(message('assistant',r.answer,r.meta,r.sources,trace));ch.messages=ch.messages.slice(-98);ch.updated=time();}});}finally{pending=null;if(!locked)render();}}}));
+  const execute=btn('შესრულება (დადასტურების შემდეგ)',guard(async()=>{if(pending||locked)return;const controller=new AbortController();pending={id:chatId,controller};$('platform').disabled=true;render();let r,trace=['Build · V5.0 · relevance + adaptive + strict evidence','V48 research topic · '+clean(s.topic,420),'Manual exact target execution · '+clean(c.label,220)];try{await chat48ReadMetric(s,c,controller.signal,true);await noc5Adaptive(s,2,s.depth==='deep'?4:2,chat48AIConsent,AbortSignal.any([controller.signal,AbortSignal.timeout(60000)]),trace).catch(e=>{controller.signal.throwIfAborted();s.gaps.push('დამატებითი კვლევა: '+clean(redact(e.message),220));});r=await chat48Summarize(s.topic+' · განაახლე კვლევა ახალი Query-ის შედეგით',chat48Sources(s),s.scope,chat48AIConsent,controller.signal,trace);}catch(e){r={answer:'Query არ შესრულდა ან შედეგი ვერ დადასტურდა: '+clean(e.message,240),sources:[],meta:'V4.8'};}finally{try{if(!locked)await commit(st=>{const ch=st.chats.find(x=>x.id===chatId&&x.platform===s.scope);if(ch&&r){ch.messages.push(message('assistant',r.answer,r.meta,r.sources,trace));ch.messages=ch.messages.slice(-98);ch.updated=time();}});}finally{pending=null;if(!locked)render();}}}));
   stage.disabled=execute.disabled=!!pending;(c.sql?sqlGroup:otherGroup).append(card(node('strong',{},c.label),node('p',{class:'muted'},c.state+' · '+(c.sql?'SQL · one-time approval':'Saved metric')+' · '+c.uid+' / '+c.panel+' / '+c.ref),row(stage,execute)));
  }
  return panel;
@@ -2185,7 +2363,7 @@ async function submit(value,mode,depth,external){
  if(pending||(!text&&!images.length&&!attachmentEvidence))return;
  const controller=new AbortController(),activePlatform=platform,current=currentChat(),id=current?.id||uuid();
  const screenshot=images.slice(),evidence=attachmentEvidence,task=resolveTask(text,Boolean(screenshot.length),mode);
- const trace=[tr('დავალება','Task')+' · '+task+' / '+depth,tr('პლატფორმა','Platform')+' · '+activePlatform];
+ const trace=['Build · V5.0 · relevance + adaptive + strict evidence',tr('დავალება','Task')+' · '+task+' / '+depth,tr('პლატფორმა','Platform')+' · '+activePlatform];
  pending={controller,id};
  $('platform').disabled=true;
  let sources=[],answer='',meta=word('local');
