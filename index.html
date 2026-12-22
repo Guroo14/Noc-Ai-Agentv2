@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-F/NiCOvWHY14OpUyiPJvJUftP60t0xYS7kKY25WrcmM=' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src 'self' blob:; font-src 'self' blob:; img-src blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
-<title>NOC GPT V5.2 · Adaptive Research</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vSRf7xgGRZe0+CEYZXt7LbR73waIdMlqp2/Y/5eIE3A=' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src 'self' blob:; font-src 'self' blob:; img-src blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
+<title>NOC Command Center V1.0</title>
 <style>
 :root{color-scheme:dark;--bg:#0e0e13;--rail:#131318;--panel:#17171f;--hover:#21212c;--line:#2a2933;--ink:#f2f0f6;--muted:#aaa7b7;--accent:#ff5475;--rose:#351b28;--good:#6adaac;--shadow:#0007}
 :root[data-theme="light"]{color-scheme:light;--bg:#f9f7fa;--rail:#f0edf2;--panel:#fff;--hover:#f3edf4;--line:#ded8e2;--ink:#251b29;--muted:#61566b;--accent:#a82148;--rose:#f7dce7;--good:#216a51;--shadow:#280e2520}
@@ -45,12 +45,23 @@ body{height:100dvh}
 @keyframes noc51-rotate{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.noc51-thinking .noc51-spin{animation:none}}
 
+/* Command Center only; the existing chat and workspaces retain their styles. */
+.pulse-workspace{width:min(1580px,100%);max-width:none;padding:24px clamp(12px,2vw,28px)}
+.pulse-top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}.pulse-top h1{font-size:clamp(22px,3vw,32px);letter-spacing:-.6px;margin:0}.pulse-top p{margin:2px 0}
+.pulse-toolbar{display:flex;align-items:end;gap:10px;flex-wrap:wrap;border:1px solid var(--line);background:var(--panel);padding:12px;border-radius:12px}.pulse-toolbar label{margin:0}.pulse-info{font-size:12px;color:var(--muted);margin:10px 0}
+.pulse-content{display:grid;gap:12px}.pulse-content .card{margin:0;min-width:0}.pulse-content h3{font-size:15px;margin:0 0 8px}.pulse-content .muted{font-size:12px;margin:6px 0}
+.pulse-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.pulse-kpi{border:1px solid var(--line);border-top:2px solid var(--accent);background:var(--panel);padding:15px 13px;border-radius:11px;min-width:0;display:flex;flex-direction:column;gap:5px}.pulse-kpi strong{font-size:29px;letter-spacing:-.5px;line-height:1.25;font-variant-numeric:tabular-nums}.pulse-kpi small,.pulse-content small{color:var(--muted);display:block;font-size:11px;overflow-wrap:anywhere}
+.pulse-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pulse-big{display:block;font-size:28px;color:var(--good);margin:8px 0}.pulse-chart{display:flex;align-items:end;gap:3px;height:130px;padding:8px 0 0;border-bottom:1px solid var(--line);background:repeating-linear-gradient(to top,transparent 0,transparent calc(25% - 1px),var(--line) calc(25% - 1px),var(--line) 25%)}.pulse-bar-wrap{display:flex;align-items:end;flex:1;height:100%;min-width:0}.pulse-bar{display:block;width:100%;background:var(--accent);border-radius:3px 3px 0 0;opacity:.85}.pulse-bar-wrap:hover .pulse-bar{opacity:1;background:var(--good)}.pulse-timeaxis{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:5px}
+.pulse-rank,.pulse-job{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.pulse-job>div:first-child{min-width:0;flex:1}.pulse-job .row{flex-wrap:wrap}.pulse-health{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}.pulse-service{display:flex;gap:9px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:10px;overflow-wrap:anywhere;min-width:0}.pulse-dot{width:9px;height:9px;background:#e8a84e;border-radius:50%;margin-top:6px;flex:none}.pulse-warning{border:1px solid #a17a43;background:color-mix(in srgb,#e8a84e 7%,var(--panel));padding:10px 13px;border-radius:10px;font-size:12px}.pulse-warning summary{color:var(--ink);cursor:pointer}.pulse-table-wrap{overflow:auto;max-height:550px;margin-top:10px}.pulse-table{width:100%;min-width:620px;border-collapse:collapse;table-layout:auto;font-size:12px}.pulse-table th{text-align:left;color:var(--muted);background:var(--panel);position:sticky;top:0;z-index:1}.pulse-table th,.pulse-table td{border-bottom:1px solid var(--line);padding:9px 8px;vertical-align:top}.pulse-table td:nth-child(2){max-width:480px;overflow-wrap:anywhere}.pulse-table th:first-child{min-width:108px}.pulse-table td:last-child{white-space:nowrap}.pulse-table tr:hover td{background:var(--hover)}.pulse-table .pill{white-space:nowrap}.pulse-table button{font-size:11px}
+@media(max-width:900px){.pulse-grid{grid-template-columns:1fr}.pulse-kpis{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}}@media print{body:has(.pulse-workspace),html:has(.pulse-workspace){height:auto;overflow:visible;color:#151515;background:#fff}body:has(.pulse-workspace) .app,body:has(.pulse-workspace) .shell,body:has(.pulse-workspace) #view{display:block;height:auto;overflow:visible}body:has(.pulse-workspace) aside,body:has(.pulse-workspace) .top, .pulse-workspace button,.pulse-toolbar,.pulse-workspace input,.pulse-workspace select{display:none!important}.pulse-workspace{width:100%;padding:0;color:#151515;--panel:#fff;--line:#ccc;--muted:#555;--ink:#151515;--good:#185b42;--accent:#a82148}.pulse-table-wrap{max-height:none;overflow:visible}.pulse-table{min-width:0}.pulse-content .card,.pulse-kpi{break-inside:avoid}}
+
+.pulse-dot.unknown{background:var(--muted)}
 </style>
 </head>
 <body>
 <div class="app" id="app">
 <aside id="sidebar" aria-label="NOC GPT">
-<div class="brand"><span class="mark" aria-hidden="true">◈</span><div><strong>NOC GPT</strong><small>V5.2 · ADAPTIVE RESEARCH</small></div></div>
+<div class="brand"><span class="mark" aria-hidden="true">◈</span><div><strong>NOC Command Center</strong><small>V1.0 · GPT V5.2</small></div></div>
 <button class="primary" id="newChat"></button>
 <div class="sidebar-scroll">
 <nav class="nav" id="nav"></nav>
@@ -1197,7 +1208,125 @@ function auto47View(workspace){
 async function v45Hybrid(q,scope,model,enable,signal,log){return v47Retrieve([...state.docs,...state.incidents],q,{platform:scope,strictProvider:true},5,model,enable,signal,log);}
 async function rankAsync(records,query,filters,limit,signal){const p=v47IndexPrefs();return v47Retrieve(records,query,filters,limit,p.model,p.enabled&&p.chat,signal||AbortSignal.timeout(90000));}
 
+// Command Center: all analytics are calculated on authorized, returned records only.
+const pulseClock=t=>Number.isFinite(Date.parse(t))?new Intl.DateTimeFormat('ka-GE',{timeZone:'Asia/Tbilisi',dateStyle:'short',timeStyle:'short'}).format(new Date(t)):'—';
+const pulseKey=i=>i.connection+'|'+i.id;
+function pulseUnique(items){return [...new Map(items.map(i=>[pulseKey(i),i])).values()];}
+function pulseStats(items,end,days,sla){
+ const records=pulseUnique(items).filter(i=>Date.parse(i.created)>=end-days*86400000&&Date.parse(i.created)<=end);
+ const byStatus=Object.create(null),byService=Object.create(null),byTitle=Object.create(null);let durations=[];
+ for(const i of records){byStatus[i.status]=(byStatus[i.status]||0)+1;const key=i.connection+' / '+(i.service||i.serviceId);byService[key]=(byService[key]||0)+1;const title=i.title.trim().toLowerCase();byTitle[title]=(byTitle[title]||0)+1;
+  if(i.status==='resolved'&&Number.isFinite(Date.parse(i.resolved))&&Date.parse(i.resolved)>=Date.parse(i.created)&&Date.parse(i.resolved)<=end)durations.push((Date.parse(i.resolved)-Date.parse(i.created))/60000);
+ }
+ const bucketSize=(days===1?3600000:86400000),n=days===1?24:days,bins=Array(n).fill(0),start=end-days*86400000;
+ for(const i of records){const idx=Math.max(0,Math.min(n-1,Math.floor((Date.parse(i.created)-start)/bucketSize)));bins[idx]++;}
+ const sorted=records.slice().sort((a,b)=>Date.parse(a.created)-Date.parse(b.created)),clusters=[];let left=0,peak=0,peakAt=null;
+ for(let right=0;right<sorted.length;right++){while(Date.parse(sorted[right].created)-Date.parse(sorted[left].created)>600000)left++;const count=right-left+1;if(count>peak){peak=count;peakAt=sorted[right].created;}}
+ let group=[];for(const i of sorted){if(group.length&&Date.parse(i.created)-Date.parse(group[0].created)>600000){if(group.length>1)clusters.push(group);group=[];}group.push(i);}if(group.length>1)clusters.push(group);
+ const avg=durations.length?durations.reduce((a,b)=>a+b,0)/durations.length:null;
+ return {records,byStatus,byService,byTitle,bins,start,bucketSize,clusters:clusters.sort((a,b)=>b.length-a.length),peak,peakAt,avg,slaCount:durations.filter(d=>d<=sla).length,slaTotal:durations.length};
+}
+function pulseCsvCell(value){const s=String(value??'');return '"'+(/^[\s\u0000-\u001f]*[=+\-@]|^[\t\r\n]/.test(s)?"'":'')+s.replace(/"/g,'""')+'"';}
+function pulseLearn(job,scope){
+ const title=input('Historical incident: '+job.title,{maxlength:200}),body=area('ისტორიული შემთხვევა (არა მიმდინარე ფაქტი) · '+pulseClock(job.created)+'\nწყარო: '+job.source+' · '+(job.incidentId||job.id)+'\n'+(job.aiDraft||job.draft||'')+'\n\nდადასტურებული Root Cause / გამოსწორება: ',{rows:14,maxlength:limits.text});
+ const [confirm,confirmed]=check('ჩანაწერი გადამოწმებულია; კონფიდენციალური მონაცემები ამოღებულია.',false);
+ modal('Incident Learning · Runbook', [node('p',{class:'muted'},'მხოლოდ დამოწმებული ისტორიული ცოდნა შეინახე. ავტომატური ინდექსაცია არ მიმდინარეობს ამ მოქმედებამდე.'),field('სათაური',title),field('ისტორიული ცოდნა',body),confirm],'შენახვა',async()=>{
+  if(!confirmed.checked||locked||platform!==scope)throw Error('საჭიროა მიმდინარე პლატფორმაზე გადამოწმების დადასტურება.');
+  const item=await makeDoc(scope,title.value,body.value,{service:'',provider:'',direction:'',alert:clean(redact(job.title),150)});
+  await commit(s=>{if(s.docs.some(d=>d.platform===scope&&d.hash===item.hash))throw Error('ჩანაწერი უკვე არსებობს');s.docs.push(item);});notice('ისტორიული ცოდნა შენახულია Runbook-ში.');
+ });
+}
+function pulseView(workspace){
+ const scope=platform;workspace.classList.add('pulse-workspace');
+ const days=choose([['1','24 საათი'],['7','7 დღე'],['30','30 დღე']],'1','ისტორიის პერიოდი');
+ const statusFilter=choose([['','ყველა სტატუსი'],['triggered','Triggered'],['acknowledged','Acknowledged'],['resolved','Resolved'],['active','Grafana active'],['suppressed','Grafana suppressed']],'','სტატუსი');
+ const sourceFilter=choose([['','ყველა წყარო'],['pagerduty','PagerDuty'],['grafana','Grafana']],'','წყარო');
+ const search=searchBox('ინციდენტი, სერვისი, ID');
+ const sla=input('60',{type:'number',min:1,max:10080,'aria-label':'Resolution target minutes'});
+ const msg=node('p',{class:'pulse-info',role:'status'},'მონაცემების ჩასატვირთად დააჭირე განახლებას. მხოლოდ ნებადართული კავშირები.');
+ const content=node('div',{class:'pulse-content'});let controller=null,snapshot=null,timer=null,loading=false;
+ const current=()=>workspace.isConnected&&!locked&&platform===scope;
+ stopIncidentView=()=>{controller?.abort();clearInterval(timer);};
+ const refreshBtn=btn('↻ განახლება',()=>load(false),'primary');
+ const moreBtn=btn('მეტი ისტორია',()=>load(true));moreBtn.disabled=true;
+ const auto=choose([['0','ხელით'],['3','ყოველ 3 წუთში'],['5','ყოველ 5 წუთში']],'0','განახლების სიხშირე');
+ const top=node('div',{class:'pulse-top'},node('div',{},node('h1',{},'NOC Command Center'),node('p',{class:'muted'},scope+' · Live incident intelligence · GPT V5.2')),row(btn('AI ჩატი',()=>navigate('chat')),btn('ავტომატური კვლევები',()=>navigate('auto47')),btn('კავშირები',openSettings)));
+ workspace.append(top,node('div',{class:'pulse-toolbar'},field('ისტორია',days),field('განახლება',auto),refreshBtn,moreBtn),msg,content);
+ function handover(){
+  if(!snapshot)return '';
+  const s=snapshot,h=pulseStats(s.history,s.end,s.days,Number(sla.value)||60),active=pulseUnique(s.active),jobs=s.queue?.jobs||[];
+  return ['ცვლის ანგარიში · '+scope,'ისტორია: '+pulseClock(new Date(s.end-s.days*86400000).toISOString())+' — '+pulseClock(new Date(s.end).toISOString())+' (თბილისი)','PagerDuty ინციდენტები (დაბრუნებული): '+(s.historyOK?h.records.length:'მიუწვდომელია'),'მიმდინარე PagerDuty/Grafana ჩანაწერები (დაბრუნებული): '+(s.activeOK?active.length:'მიუწვდომელია'),...active.slice(0,100).map(i=>'• '+i.source+' · '+i.title+' · '+i.status+' · '+i.service+' · '+i.id),...(active.length>100?['სია შემოკლებულია.']:[]),'კვლევის რიგი: '+(s.queue?jobs.length:'მიუწვდომელია'),...jobs.filter(j=>!['ready','partial'].includes(j.state)).slice(0,20).map(j=>'• '+j.title+' · '+j.state),'ღია ადგილობრივი დავალებები: '+valuesOf('tasks').filter(t=>!t.done).length,...valuesOf('tasks').filter(t=>!t.done).slice(0,20).map(t=>'• '+t.title),...coverage(s),'ინციდენტების სტატუსი არ ადასტურებს ტექნიკურ აღდგენას; სრულ ჯანმრთელობაზე დასკვნა არ დგება.'].join('\n');
+ }
+ function coverage(s){return [...s.errors,...s.pages.filter(p=>p.more).map(p=>p.connection+' · '+p.mode+' · მეტი გვერდი დარჩა'),...(!s.queue?['კვლევის რიგი ვერ ჩაიტვირთა.']:[]),...(s.queue&&!s.queue.enabled?['ავტომატური კვლევა გამორთულია Bridge-ში.']:[]),...(!s.historyOK?['PagerDuty ისტორია მიუწვდომელია.']:[]),...(!s.activeOK?['მიმდინარე ალერტების მონაცემები მიუწვდომელია.']:[])];}
+ function exportCsv(){
+  if(!snapshot)return;
+  const s=snapshot,head=['source','connection','id','title','service','status','urgency','created_utc','resolved_utc','dataset','snapshot_utc','coverage'];
+  const pairs=[...pulseUnique(s.history).map(i=>[i,'history']),...pulseUnique(s.active).map(i=>[i,'active'])];
+  const rows=pairs.map(([i,d])=>[i.source,i.connection,i.id,i.title,i.service,i.status,i.urgency,i.created,i.resolved,d,new Date(s.end).toISOString(),coverage(s).join(' | ')||'Returned approved scope']);
+  if(!rows.length)rows.push(['','','','','','','','','','coverage',new Date(s.end).toISOString(),coverage(s).join(' | ')||'No returned records in approved scope']);
+  download('noc-command-'+scope+'-'+new Date(s.end).toISOString().slice(0,10)+'.csv','\uFEFF'+[head,...rows].map(r=>r.map(pulseCsvCell).join(',')).join('\r\n'),'text/csv;charset=utf-8');
+ }
+ function investigation(i){
+  if(i.source==='PagerDuty')drill('გამოიკვლიე PagerDuty incident '+i.id+'; გამოიყენე შესაბამისი Grafana Query-ები და მოამზადე ქართული Jira კომენტარი.','investigate');
+  else drill('ჩაატარე Grafana ალერტის კვლევა. Rule UID: '+i.ruleUid+(i.dashboardUid?' Dashboard UID: '+i.dashboardUid:'')+'; მოამზადე მტკიცებულებებზე დაფუძნებული ქართული Jira კომენტარი.','investigate');
+ }
+ function draw(){
+  if(!current())return;
+  if(!snapshot){replace(content,card(node('h3',{},'მონაცემები ჯერ არ არის ჩატვირთული'),node('p',{class:'muted'},'Connect Grafana / PagerDuty via Bridge settings. დემო მონაცემები არ გამოიყენება.')));return;}
+  const s=snapshot,h=pulseStats(s.history,s.end,s.days,Math.max(1,Math.min(10080,Number(sla.value)||60))),active=pulseUnique(s.active),pd=active.filter(i=>i.source==='PagerDuty'),gf=active.filter(i=>i.source==='Grafana'),jobs=s.queue?.jobs||[],gaps=coverage(s),partial=gaps.length>0;
+  const kpi=(label,value,detail)=>node('section',{class:'pulse-kpi'},node('span',{class:'muted'},label),node('strong',{},value),node('small',{},detail));
+  const kpis=node('div',{class:'pulse-kpis'},kpi('მიმდინარე PagerDuty',s.activePD?pd.length:'—','Triggered / acknowledged'),kpi('Grafana firing / suppressed',s.activeGF?gf.length:'—','წესის UID-ით დადასტურებული'),kpi('PagerDuty ინციდენტები',s.historyOK?h.records.length:'—',s.days+' დღე · დაბრუნებული'),kpi('High urgency · PagerDuty',s.historyOK?h.records.filter(i=>i.urgency==='high').length:'—','პერიოდში · PagerDuty urgency'),kpi('კვლევის რიგი',s.queue?jobs.filter(j=>['queued','running'].includes(j.state)).length:'—',s.queue?jobs.length+' სულ · session-local':'მიუწვდომელია'),kpi('საშ. დახურვის დრო',h.avg==null?'—':h.avg.toFixed(1)+' წთ',h.slaTotal+' დახურული · workflow'));
+  const chart=node('div',{class:'pulse-chart',role:'img','aria-label':'დაბრუნებული PagerDuty ინციდენტები დროის მიხედვით'},...h.bins.map((v,j)=>node('div',{class:'pulse-bar-wrap',title:pulseClock(new Date(h.start+j*h.bucketSize).toISOString())+' · '+v},node('span',{class:'pulse-bar',style:'height:'+(v?Math.max(4,v/Math.max(1,...h.bins)*100):0)+'%'},''))));
+  const rank=(obj)=>node('div',{class:'pulse-ranking'},...Object.entries(obj).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,v])=>node('div',{class:'pulse-rank'},node('span',{},k),node('strong',{},v))));
+  const analytics=node('div',{class:'pulse-grid'},card(node('h3',{},'ინციდენტების დინამიკა'),node('p',{class:'muted'},'PagerDuty · '+(s.days===1?'საათობრივი':'24-საათიანი')+' ფანჯრები · მხოლოდ მიღებული ისტორია'),s.historyOK?chart:node('p',{},'მიუწვდომელია'),node('div',{class:'pulse-timeaxis'},node('span',{},pulseClock(new Date(h.start).toISOString())),node('span',{},pulseClock(new Date(s.end).toISOString()))),node('p',{class:'muted'},Object.entries(h.byStatus).map(([k,v])=>k+': '+v).join(' · ')||'დაბრუნებული ჩანაწერები არ არის.')),
+   card(node('h3',{},'SLA / Resolution target'),field('სამიზნე წუთებში',sla),node('strong',{class:'pulse-big'},h.slaTotal?(100*h.slaCount/h.slaTotal).toFixed(1)+'%':'—'),node('p',{class:'muted'},h.slaCount+' / '+h.slaTotal+' დახურული ინციდენტი მითითებულ დროში. ოპერატორის მიერ მითითებული სამიზნე; არა ოფიციალური SLA.')),
+   card(node('h3',{},'ყველაზე დატვირთული სერვისები'),rank(h.byService),node('p',{class:'muted'},'ინციდენტების რაოდენობა; არა გავლენის სიმძიმე.')),
+   card(node('h3',{},'განმეორებადი სათაურები'),rank(Object.fromEntries(Object.entries(h.byTitle).filter(([,v])=>v>1))),node('p',{class:'muted'},'ზუსტი სათაურების დაჯგუფება; Root Cause არ არის დადასტურებული.')));
+  const groups=new Map();const serviceKey=i=>i.source+' · '+i.connection+' · '+(i.service||i.serviceId);for(const i of s.history){const k=serviceKey(i);if(!groups.has(k))groups.set(k,[]);}for(const i of active){const k=serviceKey(i),g=groups.get(k)||[];g.push(i);groups.set(k,g);}const serviceRows=[...groups].sort((a,b)=>b[1].length-a[1].length);
+  const health=card(node('h3',{},'Service Health Map'),node('p',{class:'muted'},'მხოლოდ დაკვირვებული აქტიური სიგნალები; ცარიელი სია არ ნიშნავს ჯანმრთელ სისტემას.'),node('div',{class:'pulse-health'},...serviceRows.slice(0,80).map(([k,is])=>node('div',{class:'pulse-service'},node('span',{class:'pulse-dot'+(is.length?'':' unknown')}),node('div',{},node('strong',{},k),node('small',{},is.length?is.length+' მიმდინარე ჩანაწერი':'მიმდინარე სიგნალი არ დაბრუნებულა · ჯანმრთელობა უცნობია'))))),!groups.size?node('p',{class:'muted'},'აქტიური სიგნალი მიღებულ მონაცემებში არ ჩანს ან წყარო მიუწვდომელია.'):null);
+  const correlation=card(node('h3',{},'Alert correlation / Storm signals'),node('p',{},s.historyOK?(h.peak>=5?'⚠ პოტენციური შტორმი: ':'დაკვირვებული პიკი: ')+h.peak+' PagerDuty ინციდენტი 10 წუთში':'ისტორია მიუწვდომელია'),node('p',{class:'muted'},'5+ ინციდენტი 10 წუთში არის საწყისი ევრისტიკა. დროითი თანხვედრა არ არის მიზეზობრივი მტკიცებულება.'),...h.clusters.slice(0,5).map(g=>node('details',{},node('summary',{},g.length+' ინციდენტი · '+new Set(g.map(i=>i.connection+'|'+i.serviceId)).size+' სერვისი · '+pulseClock(g[0].created)),node('ul',{},g.map(i=>node('li',{},i.title+' · '+i.service))))));
+  const filtered=pulseUnique([...s.history,...s.active]).filter(i=>(!statusFilter.value||i.status===statusFilter.value)&&(!sourceFilter.value||i.source.toLowerCase()===sourceFilter.value)&&(!search.value||norm([i.title,i.service,i.id].join(' ')).includes(norm(search.value)))).sort((a,b)=>Date.parse(b.created)-Date.parse(a.created));
+  const table=node('div',{class:'pulse-table-wrap'},node('table',{class:'pulse-table'},node('thead',{},node('tr',{},...['დრო (თბილისი)','სიგნალი / სერვისი','სტატუსი','წყარო','კვლევა'].map(x=>node('th',{},x)))),node('tbody',{},...filtered.slice(0,150).map(i=>node('tr',{},node('td',{},pulseClock(i.created)),node('td',{},node('strong',{},i.title),node('small',{},i.service+' · '+i.id)),node('td',{},pill(i.status),i.urgency?node('small',{},i.urgency):null),node('td',{},i.source),node('td',{},btn('AI კვლევა',()=>investigation(i))))))));
+  const timeline=card(node('div',{class:'row spread'},node('h3',{},'Live Incident Center / Timeline'),row(btn('CSV',exportCsv),btn('PDF / ბეჭდვა',()=>window.print()))),row(search,statusFilter,sourceFilter),node('p',{class:'muted'},filtered.length+' დაბრუნებული ჩანაწერი · მაქს. 150 ნაჩვენები · Grafana მხოლოდ აქტიური snapshot'),table);
+  const queue=card(node('div',{class:'row spread'},node('h3',{},'AI Investigation Center'),btn('კვლევების მართვა',()=>navigate('auto47'))),node('p',{class:'muted'},s.queue?(s.queue.enabled?'ავტომატური კვლევა ჩართულია':'ავტომატური კვლევა გამორთულია')+' · '+(s.queue.lastAt?pulseClock(new Date(s.queue.lastAt).toISOString()):'ჯერ არ დასკანირებულა'):'Bridge queue მიუწვდომელია'),...jobs.slice().sort((a,b)=>Date.parse(b.created)-Date.parse(a.created)).slice(0,12).map(j=>node('div',{class:'pulse-job'},node('div',{},node('strong',{},j.title),node('small',{},j.state+' / '+j.phase+' · '+j.source+' · '+(j.evidence||[]).length+' evidence items')),row(btn('Jira მონახაზი',()=>drill('კომენტარი დამიწერე '+j.id,'jira')),j.phase==='done'&&['ready','partial'].includes(j.state)?btn('Learn',()=>pulseLearn(j,scope)):null))),!jobs.length?node('p',{class:'muted'},'რიგში დაკვირვებული კვლევა არ არის.'):null);
+  replace(content,kpis,node('p',{class:'pulse-info'},'Snapshot: '+pulseClock(new Date(s.end).toISOString())+' · '+(partial?'შეზღუდული დაფარვა — იხილე ქვემოთ':'დაბრუნებული ნებადართული წყაროები; სრული სისტემის ჯანმრთელობა არ დასტურდება.')),partial?node('details',{class:'pulse-warning',open:true},node('summary',{},'წყაროების დაფარვა / შეზღუდვები'),node('ul',{},gaps.map(g=>node('li',{},g)))):null,analytics,node('div',{class:'pulse-grid'},health,correlation),timeline,queue,card(node('h3',{},'Shift Handover'),row(btn('ანგარიშის კოპირება',guard(()=>clipboard(handover())),'primary'),btn('გადაბარების სივრცე',()=>navigate('handover')),btn('Incident Memory',()=>navigate('memory')),btn('Runbooks',()=>navigate('runbooks'))),node('p',{class:'muted'},'მიმდინარე snapshot-ის მონაცემები, ღია საკითხები და დაფარვის შეზღუდვები.')));
+ }
+ async function load(more){
+  if(loading||!current())return;
+  loading=true;refreshBtn.disabled=true;moreBtn.disabled=true;days.disabled=true;controller=new AbortController();const signal=controller.signal;
+  msg.textContent='Analyzing · ნებადართული წყაროების შემოწმება…';
+  try{
+   if(!more){snapshot={end:Date.now(),days:Number(days.value),history:[],active:[],pages:[],errors:[],queue:null,historyOK:false,activeOK:false,activePD:false,activeGF:false};const s=snapshot;
+    const connections=await bridgeCall('connections',scope,'',{},signal);
+    if(!connections.length)s.errors.push('არცერთი ნებადართული კავშირი არ არის.');
+    for(const c of connections){if(c.type==='pagerduty')s.pages.push({connection:c.id,type:c.type,mode:'history',offset:0,more:true});s.pages.push({connection:c.id,type:c.type,mode:'active',offset:0,more:true});}
+   }
+   const s=snapshot;if(!s)return;
+   if(Date.now()-s.end>3600000){msg.textContent='Snapshot მოძველდა; თავიდან განაახლე.';return;}
+   // One page per eligible source per refresh. Explicit pagination preserves the time window.
+   let budget=10;
+   for(const p of s.pages.filter(p=>p.more&&(!more||p.mode==='history'||p.type==='pagerduty'))){
+    if(!current()||signal.aborted)return;if(budget--<=0){s.errors.push('კითხვის ბიუჯეტი ამოიწურა; მეტი ისტორია ხელით ჩატვირთე.');break;}
+    try{const r=await bridgeCall('pulse_read',scope,p.connection,{mode:p.mode,days:s.days,end:s.end,offset:p.offset},signal);
+     if(!current()||signal.aborted)return;
+     const items=r.items.map(i=>({...i,connection:p.connection,source:r.kind==='grafana'?'Grafana':'PagerDuty'}));
+     if(p.mode==='history'){s.history=pulseUnique([...s.history,...items]);s.historyOK=true;}else{s.active=pulseUnique([...s.active,...items]);s.activeOK=true;if(r.kind==='grafana')s.activeGF=true;else s.activePD=true;}
+     if(r.excluded)s.errors.push(p.connection+' · '+r.excluded+' ჩანაწერი გამოტოვებულია scope/UID mapping-ის გამო.');
+     p.more=r.more&&p.offset<950&&p.type!=='grafana';if(r.more&&!p.more)s.errors.push(p.connection+' · მონაცემთა ლიმიტი მიღწეულია.');
+     p.offset+=50;
+    }catch(e){if(signal.aborted)return;s.errors.push(p.connection+' · '+p.mode+' · '+clean(e.message,180));if(/rate limit|429|request limit/i.test(e.message))break;}
+   }
+   if(current()&&!signal.aborted)try{s.queue=await bridgeCall('auto_read',scope,'',{},signal);}catch(e){if(!signal.aborted)s.errors.push('კვლევის რიგი: '+clean(e.message,180));}
+   if(current()&&!signal.aborted){s.errors=[...new Set(s.errors)].slice(-40);msg.textContent='შემოწმებულია · '+pulseClock(new Date().toISOString());draw();}
+  }catch(e){if(current()&&!signal.aborted){msg.textContent=clean(e.message,180);if(snapshot){snapshot.errors.push(clean(e.message,180));draw();}}}
+  finally{loading=false;refreshBtn.disabled=false;days.disabled=false;moreBtn.disabled=!snapshot?.pages.some(p=>p.more&&p.type==='pagerduty');}
+ }
+ days.addEventListener('change',()=>load(false));auto.addEventListener('change',()=>{clearInterval(timer);if(Number(auto.value))timer=setInterval(()=>{if(current()&&!document.hidden)void load(false);},Number(auto.value)*60000);});for(const el of [statusFilter,sourceFilter,sla])el.addEventListener('change',draw);search.addEventListener('input',()=>{const pos=search.selectionStart;draw();search.focus();try{search.setSelectionRange(pos,pos);}catch{}});
+ draw();if(options.bridge)void load(false);
+}
+
 const locations=[
+ ['pulse','⌘','Command Center','Command Center'],
  ['auto47','↻','ავტომატური კვლევები','Automatic Investigations'],
  ['knowledge47','◈','ცოდნის ინდექსი','Knowledge Index'],
  ['agent46','◆','უნივერსალური AI კვლევა','Universal AI Research'],
@@ -1207,7 +1336,7 @@ const locations=[
  ['handover','⇄','ცვლის გადაბარება','Handover'],['jira','▱','Jira-ს მონახაზი','Jira Draft'],
  ['tasks','✓','ცვლის დავალებები','Shift Tasks'],['tools','⊞','ინსტრუმენტები','Tools']
 ];
-let locationKey='chat',platform=defaults[0],selectedChat='',pending=null,images=[],draft='',taskKind='auto';
+let locationKey='pulse',platform=defaults[0],selectedChat='',pending=null,images=[],draft='',taskKind='auto';
 let live=new Map(),monitoring=new Map(),attachmentEvidence=null,lastActivity=Date.now();
 const media=matchMedia('(max-width:680px)');
 const providerTitle=p=>p==='gemini'?'Gemini':'Groq';
@@ -1305,7 +1434,7 @@ function render(){
  }
  if(locationKey==='chat'){renderChat();return;}
  const workspace=node('div',{class:'workspace'});view.replaceChildren(workspace);
- ({runbooks:runbookView,incidents:incidentView,incidentDetail:incidentDetailView,workbench:investigationView,agent45:agent45View,agent46:agent46View,auto47:auto47View,knowledge47:knowledge47View,operations:operationsView,memory:memoryView,monitor:monitorView,wallboard:wallboardView,handover:handoverView,jira:jiraView,tasks:tasksView,tools:toolsView})[locationKey](workspace);
+ ({pulse:pulseView,runbooks:runbookView,incidents:incidentView,incidentDetail:incidentDetailView,workbench:investigationView,agent45:agent45View,agent46:agent46View,auto47:auto47View,knowledge47:knowledge47View,operations:operationsView,memory:memoryView,monitor:monitorView,wallboard:wallboardView,handover:handoverView,jira:jiraView,tasks:tasksView,tools:toolsView})[locationKey](workspace);
 }
 function heading(target,ka,en,detail){
  target.append(node('h2',{},tr(ka,en)));
