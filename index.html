@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vSRf7xgGRZe0+CEYZXt7LbR73waIdMlqp2/Y/5eIE3A=' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src 'self' blob:; font-src 'self' blob:; img-src blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
-<title>NOC Command Center V1.0</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yyP8awmHbcFZMeiPlFjznq7uM8a9oudw+ngxVhMdtBE=' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src 'self' blob:; font-src 'self' blob:; img-src blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
+<title>NOC Command Center V1.1 · Sentinel V1.0</title>
 <style>
 :root{color-scheme:dark;--bg:#0e0e13;--rail:#131318;--panel:#17171f;--hover:#21212c;--line:#2a2933;--ink:#f2f0f6;--muted:#aaa7b7;--accent:#ff5475;--rose:#351b28;--good:#6adaac;--shadow:#0007}
 :root[data-theme="light"]{color-scheme:light;--bg:#f9f7fa;--rail:#f0edf2;--panel:#fff;--hover:#f3edf4;--line:#ded8e2;--ink:#251b29;--muted:#61566b;--accent:#a82148;--rose:#f7dce7;--good:#216a51;--shadow:#280e2520}
@@ -56,12 +56,14 @@ body{height:100dvh}
 @media(max-width:900px){.pulse-grid{grid-template-columns:1fr}.pulse-kpis{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}}@media print{body:has(.pulse-workspace),html:has(.pulse-workspace){height:auto;overflow:visible;color:#151515;background:#fff}body:has(.pulse-workspace) .app,body:has(.pulse-workspace) .shell,body:has(.pulse-workspace) #view{display:block;height:auto;overflow:visible}body:has(.pulse-workspace) aside,body:has(.pulse-workspace) .top, .pulse-workspace button,.pulse-toolbar,.pulse-workspace input,.pulse-workspace select{display:none!important}.pulse-workspace{width:100%;padding:0;color:#151515;--panel:#fff;--line:#ccc;--muted:#555;--ink:#151515;--good:#185b42;--accent:#a82148}.pulse-table-wrap{max-height:none;overflow:visible}.pulse-table{min-width:0}.pulse-content .card,.pulse-kpi{break-inside:avoid}}
 
 .pulse-dot.unknown{background:var(--muted)}
+.sentinel-series{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(370px,100%),1fr));gap:10px;margin:12px 0}.sentinel-series-item{padding:12px;border:1px solid var(--line);border-radius:10px;min-width:0;overflow-wrap:anywhere}.sentinel-values{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}.sentinel-values div{background:var(--hover);padding:8px;border-radius:7px;min-width:0}.sentinel-values strong{font-size:clamp(14px,2vw,20px);font-variant-numeric:tabular-nums;display:block;overflow-wrap:anywhere}.sentinel-values small{font-size:11px;color:var(--muted)}@media(max-width:550px){.sentinel-values{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 </style>
 </head>
 <body>
 <div class="app" id="app">
 <aside id="sidebar" aria-label="NOC GPT">
-<div class="brand"><span class="mark" aria-hidden="true">◈</span><div><strong>NOC Command Center</strong><small>V1.0 · GPT V5.2</small></div></div>
+<div class="brand"><span class="mark" aria-hidden="true">◈</span><div><strong>NOC Command Center</strong><small>V1.1 · GPT V5.2 · Sentinel</small></div></div>
 <button class="primary" id="newChat"></button>
 <div class="sidebar-scroll">
 <nav class="nav" id="nav"></nav>
@@ -1250,7 +1252,7 @@ function pulseView(workspace){
  const refreshBtn=btn('↻ განახლება',()=>load(false),'primary');
  const moreBtn=btn('მეტი ისტორია',()=>load(true));moreBtn.disabled=true;
  const auto=choose([['0','ხელით'],['3','ყოველ 3 წუთში'],['5','ყოველ 5 წუთში']],'0','განახლების სიხშირე');
- const top=node('div',{class:'pulse-top'},node('div',{},node('h1',{},'NOC Command Center'),node('p',{class:'muted'},scope+' · Live incident intelligence · GPT V5.2')),row(btn('AI ჩატი',()=>navigate('chat')),btn('ავტომატური კვლევები',()=>navigate('auto47')),btn('კავშირები',openSettings)));
+ const top=node('div',{class:'pulse-top'},node('div',{},node('h1',{},'NOC Command Center'),node('p',{class:'muted'},scope+' · Live incident intelligence · GPT V5.2')),row(btn('NOC Sentinel',()=>navigate('sentinel')),btn('AI ჩატი',()=>navigate('chat')),btn('ავტომატური კვლევები',()=>navigate('auto47')),btn('კავშირები',openSettings)));
  workspace.append(top,node('div',{class:'pulse-toolbar'},field('ისტორია',days),field('განახლება',auto),refreshBtn,moreBtn),msg,content);
  function handover(){
   if(!snapshot)return '';
@@ -1325,8 +1327,54 @@ function pulseView(workspace){
  draw();if(options.bridge)void load(false);
 }
 
+// Sentinel view: display the bridge's bounded observations; never infer healthy systems.
+function sentinelView(workspace){
+ const scope=platform,clock=t=>Number.isFinite(t)?pulseClock(new Date(t).toISOString()):'—';
+ workspace.classList.add('pulse-workspace','sentinel-workspace');
+ const msg=node('p',{class:'pulse-info',role:'status'},'იტვირთება…'),content=node('div',{class:'pulse-content'});let controller=null,timer=null,busy=false;
+ const active=()=>workspace.isConnected&&!locked&&platform===scope;
+ stopIncidentView=()=>{controller?.abort();clearInterval(timer);};
+ const refresh=btn('↻ განახლება',()=>load(),'primary');
+ const header=node('div',{class:'pulse-top'},node('div',{},node('h1',{},'NOC Sentinel'),node('p',{class:'muted'},scope+' · V1.0 · Proactive Monitoring')),row(refresh,btn('Command Center',()=>navigate('pulse')),btn('კვლევების რიგი',()=>navigate('auto47'))));
+ workspace.append(header,card(node('h3',{},'მონიტორინგის ჩართვა'),node('p',{},'Chrome → NOC Bridge Options → NOC Sentinel V1.0: დაამატე ზუსტად დამტკიცებული 60-წუთიანი Prometheus/CloudWatch პანელი, მიუთითე მნიშვნელოვანი ცვლილების ზღვარი და ჩართე ფონური მონიტორინგი.'),node('p',{class:'muted'},'ერთი პანელი ყოველ 3 წუთში, მაქსიმუმ 6 პანელი. მხოლოდ raw დროითი სერიები; SQL, Redis და ტრანსფორმაციები არ გამოიყენება. შედეგები მიმდინარე Chrome სესიისაა.')),msg,content);
+ const kind=k=>({rise:'მატება',fall:'კლება',forecast:'ზღვართან მიახლოება',capacity:'ზღვარი მიღწეულია',none:'ზღვარს მიღმა ცვლილება არ დაფიქსირდა'})[k]||k;
+ const num=v=>Number.isFinite(v)?String(v):'—';
+ function draw(r){
+  const watches=r.watches||[],results=watches.map(w=>w.checks.at(-1)),fresh=results.filter(c=>c&&Date.now()-c.at<=3600000),findings=r.findings||[];
+  const kpi=(label,value,detail)=>node('section',{class:'pulse-kpi'},node('span',{class:'muted'},label),node('strong',{},value),node('small',{},detail));
+  const cards=node('div',{class:'pulse-kpis'},kpi('ფონური რეჟიმი',r.enabled?'ON':'OFF','Bridge-ის ლოკალური პოლიტიკა'),kpi('დაკვირვება',watches.length,'ამ პლატფორმაზე · მაქს. 6 საერთო'),kpi('მიღებული მონაცემი',fresh.filter(c=>c.status==='observed').length,'ბოლო 60 წუთი'),kpi('განმეორებითი სიგნალები',findings.length,'სესიის შეზღუდული ისტორია'),kpi('ავტომატური კვლევა',r.autoResearch?'ON':'OFF','კვლევის რიგის არსებული პოლიტიკა'));
+  const panels=watches.map(w=>{
+   const last=w.checks.at(-1),stale=last&&Date.now()-last.at>3600000;
+   const status=!last?'შემოწმების მოლოდინში':stale?'მოძველებული':last.status==='observed'?'მონაცემი მიღებულია':last.status==='insufficient'?'არასაკმარისი მონაცემი':'მიუწვდომელია';
+   return card(node('div',{class:'row spread'},node('h3',{},w.title),pill(status)),node('p',{class:'muted'},w.connection+' · '+w.uid+' / '+w.panel+' / '+w.ref+' · '+clock(last?.at)),
+    node('p',{class:'muted'},'მიმართულება: '+w.direction+' · მინ. ცვლილება '+w.minDelta+' (raw) · '+w.relative+'%'+(w.capacity!==null?' · ზედა ზღვარი '+w.capacity:'')+' · კვლევა '+(w.research?'ჩართული':'გამორთული')),
+    last?.reason?node('p',{class:'pulse-warning'},last.reason):null,
+    !stale&&last?.series?.length?node('div',{class:'sentinel-series'},...last.series.map(s=>{
+      const sig=last.signals?.find(x=>x.key===s.key);return node('div',{class:'sentinel-series-item'},node('div',{class:'row spread'},node('strong',{},s.name),pill(s.kind==='none'?'დაკვირვება':sig?.confirmed?'განმეორდა':'პირველი სიგნალი')),
+       node('div',{class:'sentinel-values'},...[[s.baseline,'წინა 45 წთ'],[s.current,'ბოლო 15 წთ'],[s.delta,'ცვლილება'],[s.threshold,'მინ. ზღვარი']].map(([v,label])=>node('div',{},node('small',{},label),node('strong',{},num(v))))),
+       node('p',{class:'muted'},kind(s.kind)+' · '+(s.percent==null?'ფარდობითი ცვლილება უცნობია':s.percent+'%')+' · '+(last.unit||'raw unit')+' · '+s.baselineBins+'/'+s.currentBins+' 5-წუთიანი ბლოკი'),
+       s.forecast?node('p',{class:'pulse-warning'},'პირობითი წრფივი პროგნოზი: '+s.forecast.capacity+' ზღვარი დაახლოებით '+s.forecast.minutes+' წუთში, თუ ტენდენცია გაგრძელდა (R² '+s.forecast.r2+').'):null);
+    })):null,
+    row(btn('AI კვლევა',()=>drill('შეისწავლე Grafana Dashboard UID '+w.uid+', Panel '+w.panel+', Query '+w.ref+' ('+scope+'). შეამოწმე Sentinel-ის შესაძლო გადახრა რეალურ მონაცემებთან შედარებით; არ ჩათვალო ინციდენტად მტკიცებულების გარეშე.','investigate'))),
+    node('details',{},node('summary',{},'შემოწმებების ისტორია'),...w.checks.slice().reverse().map(c=>node('p',{class:'muted'},clock(c.at)+' · '+c.status+' · '+(c.signals?.length||0)+' სიგნალი'+(c.reason?' · '+c.reason:'')))));
+  });
+  const events=card(node('h3',{},'დაფიქსირებული განმეორებითი სიგნალები'),node('p',{class:'muted'},'ორი ზედიზედ მიღებული სიგნალი; დროის ფანჯრები შეიძლება გადაფარავდეს ერთმანეთს. ეს არ ადასტურებს ინციდენტს ან Root Cause-ს.'),...findings.slice(0,30).map(f=>node('div',{class:'pulse-job'},node('div',{},node('strong',{},kind(f.kind)+' · '+f.title),node('small',{},clock(f.at)+' · '+f.series+' · '+num(f.baseline)+' → '+num(f.current)+' '+(f.unit||'')+' · '+f.status)),f.job?btn('Jira მონახაზი',()=>drill('კომენტარი დამიწერე '+f.job,'jira')):null)),!findings.length?node('p',{class:'muted'},'განმეორებითი სიგნალი ჯერ არ არის დაფიქსირებული.'):null);
+  replace(content,cards,r.excluded?node('p',{class:'pulse-warning'},r.excluded+' დაკვირვება გამორიცხულია: ზუსტი დამტკიცება ან კავშირის scope შეიცვალა. Bridge-ში გადაამოწმე.'):null,
+   node('p',{class:'pulse-info'},'შედარება: 5-წუთიანი მედიანები; ბოლო 15 წუთი წინარე 45 წუთთან. ზღვარი = მაქსიმუმი (აბსოლუტური ცვლილება, ფარდობითი ცვლილება, 3 × 1.4826 × MAD). სეზონურობა არ მოდელირდება. სიგნალის არქონა სისტემის გამართულობას არ ადასტურებს.'),
+   ...panels, !watches.length?card(node('h3',{},'ამ პლატფორმაზე დაკვირვება არ არის'),node('p',{class:'muted'},'Bridge Options-ში დაამატე პირველი დამტკიცებული მეტრიკა. დემო მონაცემები არ გამოიყენება.')):null,events);
+ }
+ async function load(){
+  if(!active()||busy)return;busy=true;refresh.disabled=true;controller=new AbortController();
+  try{const r=await bridgeCall('sentinel_read',scope,'',{},controller.signal);if(active()){draw(r);msg.textContent='განახლდა · '+clock(Date.now());}}
+  catch(e){if(active())msg.textContent='Sentinel მიუწვდომელია · '+clean(e.message,220);}
+  finally{busy=false;refresh.disabled=false;}
+ }
+ load();timer=setInterval(()=>{if(active()&&!document.hidden)load();},30000);
+}
+
 const locations=[
  ['pulse','⌘','Command Center','Command Center'],
+ ['sentinel','◎','NOC Sentinel','NOC Sentinel'],
  ['auto47','↻','ავტომატური კვლევები','Automatic Investigations'],
  ['knowledge47','◈','ცოდნის ინდექსი','Knowledge Index'],
  ['agent46','◆','უნივერსალური AI კვლევა','Universal AI Research'],
@@ -1434,7 +1482,7 @@ function render(){
  }
  if(locationKey==='chat'){renderChat();return;}
  const workspace=node('div',{class:'workspace'});view.replaceChildren(workspace);
- ({pulse:pulseView,runbooks:runbookView,incidents:incidentView,incidentDetail:incidentDetailView,workbench:investigationView,agent45:agent45View,agent46:agent46View,auto47:auto47View,knowledge47:knowledge47View,operations:operationsView,memory:memoryView,monitor:monitorView,wallboard:wallboardView,handover:handoverView,jira:jiraView,tasks:tasksView,tools:toolsView})[locationKey](workspace);
+ ({pulse:pulseView,sentinel:sentinelView,runbooks:runbookView,incidents:incidentView,incidentDetail:incidentDetailView,workbench:investigationView,agent45:agent45View,agent46:agent46View,auto47:auto47View,knowledge47:knowledge47View,operations:operationsView,memory:memoryView,monitor:monitorView,wallboard:wallboardView,handover:handoverView,jira:jiraView,tasks:tasksView,tools:toolsView})[locationKey](workspace);
 }
 function heading(target,ka,en,detail){
  target.append(node('h2',{},tr(ka,en)));
