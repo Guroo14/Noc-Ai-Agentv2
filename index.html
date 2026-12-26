@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sbT7U7qETCCns6EzWSQbaD3pazXYZ0B2eY/75pUsnuY=' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src 'self' blob:; font-src 'self' blob:; img-src blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
-<title>NOC Command Center V2.1 · NOC GPT V6.1 · RC1</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-il1lCzrk6ASnhSLU/TH1xwSeGff6FUNjOGctqFR1HnI=' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src 'self' blob:; font-src 'self' blob:; img-src blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
+<title>NOC Command Center V2.1 · NOC GPT V6.1 · RC1a</title>
 <style>
 :root{color-scheme:dark;--bg:#0e0e13;--rail:#131318;--panel:#17171f;--hover:#21212c;--line:#2a2933;--ink:#f2f0f6;--muted:#aaa7b7;--accent:#ff5475;--rose:#351b28;--good:#6adaac;--shadow:#0007}
 :root[data-theme="light"]{color-scheme:light;--bg:#f9f7fa;--rail:#f0edf2;--panel:#fff;--hover:#f3edf4;--line:#ded8e2;--ink:#251b29;--muted:#61566b;--accent:#a82148;--rose:#f7dce7;--good:#216a51;--shadow:#280e2520}
@@ -65,7 +65,7 @@ body{height:100dvh}
 <body>
 <div class="app" id="app">
 <aside id="sidebar" aria-label="NOC GPT">
-<div class="brand"><span class="mark" aria-hidden="true">◈</span><div><strong>NOC Command Center</strong><small>V2.1 · GPT V6.1 · RC1</small></div></div>
+<div class="brand"><span class="mark" aria-hidden="true">◈</span><div><strong>NOC Command Center</strong><small>V2.1 · GPT V6.1 · RC1a</small></div></div>
 <button class="primary" id="newChat"></button>
 <div class="sidebar-scroll">
 <nav class="nav" id="nav"></nav>
@@ -1565,13 +1565,30 @@ function checks61(bridge){
     results.push(scope+' · Grafana '+status.grafana+' · PagerDuty '+status.pagerduty);
     return true
    });
-   await test('PDF.js · local modules',async()=>{const pdf=await import(new URL('build/pdf.min.mjs',pdfAssets).href);const f=await fetch(new URL('build/pdf.worker.min.mjs',pdfAssets),{method:'HEAD',credentials:'omit',signal:AbortSignal.timeout(8000)});return typeof pdf.getDocument==='function'&&f.ok&&!/text\/html/i.test(f.headers.get('content-type')||'')});
+   const checkAssets=async(base,paths)=>{
+    for(const path of paths){
+     const url=new URL(path,base);
+     const r=await fetch(url,{method:'HEAD',cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(10000)});
+     const type=(r.headers.get('content-type')||'').split(';')[0].trim();
+     const label='noc-assets/'+url.href.slice(documentAssets.href.length);
+     if(!r.ok)throw Error('HTTP '+r.status+' · '+label);
+     if(/html/i.test(type)||(path.endsWith('.js')&&!/javascript|ecmascript/i.test(type)))throw Error('MIME '+type+' · '+label);
+    }
+   };
+   await test('PDF.js · text extraction',async()=>{
+    await checkAssets(pdfAssets,['build/pdf.min.js','build/pdf.worker.min.js','cmaps/maps.json','standard_fonts/LiberationSans-Regular.ttf']);
+    const data=Uint8Array.from(atob('JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCAxMDAgMTAwXSAvUmVzb3VyY2VzIDw8IC9Gb250IDw8IC9GMSA0IDAgUiA+PiA+PiAvQ29udGVudHMgNSAwIFIgPj4KZW5kb2JqCjQgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhID4+CmVuZG9iago1IDAgb2JqCjw8IC9MZW5ndGggMzggPj4Kc3RyZWFtCkJUIC9GMSAxNSBUZiAxMCA0MCBUZCAoTk9DIDIwMjYpIFRqIEVUCmVuZHN0cmVhbQplbmRvYmoKeHJlZgowIDYKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDA5IDAwMDAwIG4gCjAwMDAwMDAwNTggMDAwMDAgbiAKMDAwMDAwMDExNSAwMDAwMCBuIAowMDAwMDAwMjQxIDAwMDAwIG4gCjAwMDAwMDAzMTEgMDAwMDAgbiAKdHJhaWxlcgo8PCAvU2l6ZSA2IC9Sb290IDEgMCBSID4+CnN0YXJ0eHJlZgozOTkKJSVFT0Y='),x=>x.charCodeAt(0));
+    const source=new File([data],'check.pdf',{type:'application/pdf'});
+    const result=await extractMedia(source,{language:'eng',mode:'text',signal:AbortSignal.timeout(25000)});
+    return result.includes('NOC 2026');
+   });
    out.textContent+='\nOCR …';
-   await test('OCR · HTTP 503',async()=>{
+   await test('OCR · English text',async()=>{
+    await checkAssets(ocrAssets,['tesseract.esm.min.js','worker.min.js','tesseract-core-lstm.js','tesseract-core-lstm.wasm','lang/eng.traineddata.gz']);
     const canvas=node('canvas',{width:620,height:120}),c=canvas.getContext('2d');
-    c.fillStyle='white';c.fillRect(0,0,620,120);c.fillStyle='black';c.font='bold 54px sans-serif';c.fillText('HTTP 503 ERROR',30,80);
+    c.fillStyle='white';c.fillRect(0,0,620,120);c.fillStyle='black';c.font='bold 54px sans-serif';c.fillText('NOC 2026',30,80);
     const ocr=documentOCR('eng',AbortSignal.timeout(45000));
-    try{return (await ocr.read(canvas)).includes('503')}finally{await ocr.close()}
+    try{return (await ocr.read(canvas)).includes('2026')}finally{await ocr.close()}
    });
   }finally{start.disabled=false}
  });
@@ -3128,7 +3145,7 @@ async function ocr61(shots,signal){
  for(const [index,img] of shots.entries()){
   signal.throwIfAborted();
   try{const txt=await extractMedia(img.file,{language:'eng',signal});out.push('სურათი '+(index+1)+'\n'+minimizePrompt(txt).slice(0,3500))}
-  catch(e){signal.throwIfAborted();out.push('სურათი '+(index+1)+' · ვერ წავიკითხე. შეამოწმე vendor/ocr და სურათის ხარისხი.')}
+  catch(e){signal.throwIfAborted();out.push('სურათი '+(index+1)+' · ვერ წავიკითხე. შეამოწმე noc-assets/ocr და სურათის ხარისხი.')}
  }
  return {answer:'ლოკალური ინგლისური OCR · ამოკითხული ტექსტი შეიძლება არაზუსტი იყოს. გრაფიკის ინტერპრეტაციისთვის საჭიროა ნებადართული Vision.\n'+out.join('\n'),meta:'Local OCR',topic:'',research:false};
 }
@@ -3460,8 +3477,28 @@ async function submit(value,mode,depth,external){
  }
 }
 
-const documentAssets = new URL('./vendor/', location.href);
+const documentAssets = new URL('./noc-assets/', location.href);
 const pdfAssets = new URL('pdfjs/', documentAssets);
+// GitHub Pages compact distribution. PDF.js requests only the named built-in resources.
+class PagesPdfAssets61 {
+ async fetch({kind,filename}){
+  if(typeof filename!=='string'||!/^[A-Za-z0-9_-]+(?:[.][A-Za-z0-9_-]+)*$/.test(filename))throw Error('Invalid PDF resource');
+  const read=async path=>{
+   const response=await fetch(new URL(path,pdfAssets),{credentials:'omit',redirect:'error',signal:AbortSignal.timeout(30000)});
+   if(!response.ok)throw Error('PDF resource missing');
+   return response;
+  };
+  if(kind==='cMapUrl'){
+   this.maps??=read('cmaps/maps.json').then(r=>r.json());
+   const data=await this.maps;
+   if(!Object.hasOwn(data,filename)||!filename.endsWith('.bcmap'))throw Error('Unknown CMap');
+   return Uint8Array.from(atob(data[filename]),ch=>ch.charCodeAt(0));
+  }
+  const directory=kind==='standardFontDataUrl'?'standard_fonts/':kind==='wasmUrl'?'wasm/':null;
+  if(!directory)throw Error('Unsupported PDF resource');
+  return new Uint8Array(await (await read(directory+filename)).arrayBuffer());
+ }
+}
 const ocrAssets = new URL('ocr/', documentAssets);
 const mediaDocument = ext => ['pdf','png','jpg','jpeg','webp'].includes(ext);
 const extractionLimits = {bytes:12000000,pages:30,ocrPages:10,pixels:6000000,timeout:90000};
@@ -3521,10 +3558,10 @@ async function extractMedia(file,{language='auto',mode='auto',progress=()=>{},si
  try {
   operation.throwIfAborted();
   if(pdf){
-   const lib=await documentDeadline(import(new URL('build/pdf.min.mjs',pdfAssets).href),operation);
-   lib.GlobalWorkerOptions.workerSrc=new URL('build/pdf.worker.min.mjs',pdfAssets).href;
+   const lib=await documentDeadline(import(new URL('build/pdf.min.js',pdfAssets).href),operation);
+   lib.GlobalWorkerOptions.workerSrc=new URL('build/pdf.worker.min.js',pdfAssets).href;
    const data=await documentDeadline(file.arrayBuffer(),operation);
-   task=lib.getDocument({data,enableXfa:false,isEvalSupported:false,stopAtErrors:true,maxImageSize:14000000,
+   task=lib.getDocument({data,BinaryDataFactory:PagesPdfAssets61,useWorkerFetch:false,enableXfa:false,isEvalSupported:false,stopAtErrors:true,maxImageSize:14000000,
     cMapUrl:new URL('cmaps/',pdfAssets).href,cMapPacked:true,standardFontDataUrl:new URL('standard_fonts/',pdfAssets).href,
     wasmUrl:new URL('wasm/',pdfAssets).href,iccUrl:new URL('iccs/',pdfAssets).href});
    const doc=await documentDeadline(task.promise,operation);
@@ -3581,7 +3618,7 @@ async function extractMedia(file,{language='auto',mode='auto',progress=()=>{},si
   if(signal?.aborted)throw signal.reason;
   if(deadline.aborted)fail('ამოღების დრო ამოიწურა','Document extraction timed out');
   if(error?.name==='PasswordException')fail('PDF პაროლითაა დაცული','Password-protected PDF is unsupported');
-  if(error instanceof TypeError||typeof error==='string')fail('დოკუმენტის დამუშავება ვერ მოხერხდა. შეამოწმეთ vendor საქაღალდე და ფაილი.','Document could not be processed. Check the vendor directory and input file.');
+  if(error instanceof TypeError||typeof error==='string')fail('დოკუმენტის დამუშავება ვერ მოხერხდა. შეამოწმეთ noc-assets საქაღალდე და ფაილი.','Document could not be processed. Check the noc-assets directory and input file.');
   throw error;
  }finally{
   bitmap?.close();
