@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yyP8awmHbcFZMeiPlFjznq7uM8a9oudw+ngxVhMdtBE=' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src 'self' blob:; font-src 'self' blob:; img-src blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
-<title>NOC Command Center V1.1 · Sentinel V1.0</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4K/cOOUr5nuEbKJx7f0lDXewJa20elpLhXM63zwL16A=' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src 'self' blob:; font-src 'self' blob:; img-src blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
+<title>NOC Command Center V1.2 · SQL sessions · Sentinel V1.0</title>
 <style>
 :root{color-scheme:dark;--bg:#0e0e13;--rail:#131318;--panel:#17171f;--hover:#21212c;--line:#2a2933;--ink:#f2f0f6;--muted:#aaa7b7;--accent:#ff5475;--rose:#351b28;--good:#6adaac;--shadow:#0007}
 :root[data-theme="light"]{color-scheme:light;--bg:#f9f7fa;--rail:#f0edf2;--panel:#fff;--hover:#f3edf4;--line:#ded8e2;--ink:#251b29;--muted:#61566b;--accent:#a82148;--rose:#f7dce7;--good:#216a51;--shadow:#280e2520}
@@ -63,7 +63,7 @@ body{height:100dvh}
 <body>
 <div class="app" id="app">
 <aside id="sidebar" aria-label="NOC GPT">
-<div class="brand"><span class="mark" aria-hidden="true">◈</span><div><strong>NOC Command Center</strong><small>V1.1 · GPT V5.2 · Sentinel</small></div></div>
+<div class="brand"><span class="mark" aria-hidden="true">◈</span><div><strong>NOC Command Center</strong><small>V1.2 · GPT V5.2 · Sentinel</small></div></div>
 <button class="primary" id="newChat"></button>
 <div class="sidebar-scroll">
 <nav class="nav" id="nav"></nav>
@@ -1658,6 +1658,7 @@ function renderChat(){
   ['logs',tr('ჟურნალები','Logs')],['jira','Jira'],['calculate',tr('გამოთვლა','Calculate')]],taskKind,tr('ამოცანა','Task'));
  mode.addEventListener('change',()=>{taskKind=mode.value;});
  const depth=choose([['instant',tr('სწრაფი','Instant')],['thinking',tr('გააზრებული','Thinking')],['deep',tr('სიღრმისეული','Deep investigation')]],'thinking',tr('კვლევის სიღრმე','Depth'));
+ const [sessionLabel,sessionBox]=check('SQL სესია · '+platform,sql55Enabled.has(platform));sessionLabel.style.margin='0';sessionLabel.title='კვლევისას გაუშვი მხოლოდ Bridge-ში ამ აპისთვის დროებით ნებადართული SQL. ვრცელდება ამ პლატფორმის ჩატებზე გვერდის დახურვამდე.';sessionBox.disabled=!!pending;sessionBox.onchange=()=>{if(sessionBox.checked)sql55Enabled.add(platform);else sql55Enabled.delete(platform);};
  const [externalLabel,externalBox]=check(tr('ნებადართული AI (ამ სესიაში)','Authorized AI (this session)'),chat48AIConsent);externalLabel.style.margin='0';externalBox.addEventListener('change',()=>{chat48AIConsent=externalBox.checked;});
  const file=node('input',{type:'file',accept:'image/png,image/jpeg,image/webp',multiple:true,hidden:true});
  file.addEventListener('change',guard(async()=>{await attachFiles(file.files);file.value='';}));
@@ -1673,7 +1674,7 @@ function renderChat(){
  }));
  const form=node('div',{class:'composer',ondragover:event=>event.preventDefault(),ondrop:guard(async event=>{event.preventDefault();await attachFiles(event.dataTransfer.files);})},
   node('div',{id:'attachments',class:'chips'}),composer,
-  node('div',{class:'toolbar spread'},row(btn('＋ '+tr('სურათი','Image'),()=>file.click()),file,mode,depth,externalLabel),
+  node('div',{class:'toolbar spread'},row(btn('＋ '+tr('სურათი','Image'),()=>file.click()),file,mode,depth,externalLabel,sessionLabel),
    pending?btn(tr('■ შეჩერება','■ Stop'),()=>pending.controller.abort()):btn(tr('გაგზავნა ↑','Send ↑'),send,'primary')));
  view.replaceChildren(contents,node('div',{class:'composer-wrap'},node('div',{class:'center'},form,
   node('small',{},tr('მონაცემები ინახება ადგილობრივად. გადაამოწმეთ AI-ის დასკვნები წყაროებთან.','Workspace data is stored locally. Verify AI conclusions against the sources.')))));
@@ -2126,9 +2127,28 @@ async function noc51RefreshReview(s,c,signal){
 
 function chat48TargetKey(t){return [t.connection,t.uid,t.panel,t.ref,t.sha256].join('|');}
 async function chat48Call(s,action,connection,params,signal){signal.throwIfAborted();if(locked||platform!==s.scope)throw Error('Workspace changed');return bridgeCall(action,s.scope,connection,params,signal);}
-async function chat48ReadMetric(s,c,signal,manual=false){
- if(!manual&&(c.sql||!c.approved))throw Error('Exact local approval required');
- const m=await chat48Call(s,'research_metric',c.connection,{uid:c.uid,panel:c.panel,ref:c.ref,sha256:c.sha256,from:s.from,to:s.to},signal);
+const sql55Enabled=new Set();
+async function sql55Batch(s,limit,signal,trace){
+ if(!sql55Enabled.has(s.scope)||!s.targets.some(t=>t.sql&&t.state!=='verified'))return;
+ let grants;
+ try{grants=await chat48Call(s,'sql_list55','',{},signal);}catch(e){signal.throwIfAborted();trace.push('SQL session unavailable · '+clean(e.message,120));return;}
+ const candidates=s.targets.filter(t=>t.sql&&!t.done&&!t.sessionAttempt55&&t.state!=='verified'&&!(t.retryAt>Date.now())&&grants.some(g=>g.connection===t.connection&&g.uid===t.uid&&g.expires>Date.now()&&g.remaining>0&&g.targets.some(a=>a.panel===t.panel&&a.ref===t.ref&&a.sha256===t.sha256&&s.to-s.from<=a.minutes*60000)));
+ if(!candidates.length){trace.push('SQL session · no matching approved query in range');return;}
+ const selected=candidates.map(t=>({...t,original:t,attempted:false,staged:false,state:'ready'}));
+ const ranked=noc51SqlRank(selected,s.profile||noc5Profile(s.topic)).map(x=>x.target.original);
+ let count=0;
+ for(const c of ranked.slice(0,limit)){
+  signal.throwIfAborted();if(!sql55Enabled.has(s.scope))break;
+  c.sessionAttempt55=true;c.attempted=true;
+  try{await chat48ReadMetric(s,c,signal,false,true);count++;trace.push('SQL session · '+(c.observation?.empty?'Verified empty':'Verified')+' · '+clean(c.label,180));}
+  catch(e){signal.throwIfAborted();c.state='blocked';const reason=clean(redact(e.message),160);trace.push('SQL session stopped · '+reason);s.gaps.push('SQL session · '+reason);break;}
+ }
+ trace.push('SQL session · verified '+count+' / '+candidates.length+' eligible');
+}
+
+async function chat48ReadMetric(s,c,signal,manual=false,session=false){
+ if(!manual&&!session&&(c.sql||!c.approved))throw Error('Exact local approval required');
+ const m=await chat48Call(s,session?'sql_run55':'research_metric',c.connection,{uid:c.uid,panel:c.panel,ref:c.ref,sha256:c.sha256,from:s.from,to:s.to},signal);
  if(!chat48MetricValid(m,c,s)){if(!m||m.uid!==c.uid||m.panel!==c.panel||m.ref!==c.ref||m.from!==s.from||m.to!==s.to)throw Error('Metric identity or time window mismatch');throw Error('Query returned no verifiable projection (unsupported, malformed or unidentified empty response)');}
  const e=chat48Add(s,'Grafana metric · '+c.label,v46MetricEvidence(m,c.connection));s.metrics.push({id:e.id,data:m,connection:c.connection});c.state='verified';c.observation=noc5Observe(c,m);return e;
 }
@@ -2229,6 +2249,7 @@ async function noc5Adaptive(s,maxMetrics,maxSql,external,signal,trace){
   try{await noc51ReadWithRetry(()=>chat48ReadMetric(s,c,signal),signal,trace);trace.push((c.observation.empty?'Verified empty · ':'Verified · ')+clean(c.label,180));if(c.observation.signal)trace.push('Adaptive research · follow-up evidence requested for observed nonzero signal');}
   catch(e){c.state='blocked';gap(c,e);if(noc51RateSeconds(e)){c.state=c.approved&&!c.sql?'ready':'needs approval';c.retryAt=Date.now()+noc51RateSeconds(e)*1000;c.attempted=false;break;}if(noc51NeedsReview(e)){try{await noc51RefreshReview(s,c,signal);trace.push('V5.2 fresh review queued · '+clean(c.label,180));}catch(x){gap(c,x);}}}
  }
+ await sql55Batch(s,maxSql,signal,trace);
  const already=s.targets.filter(t=>t.state==='staged').length;
  for(let i=0;i<Math.max(0,maxSql-already);i++){
   const covered=noc5Coverage(s.targets,profile),stagedRoles=new Set(s.targets.filter(t=>t.state==='staged').flatMap(t=>t.roles||[]));
@@ -2246,7 +2267,7 @@ async function noc5Adaptive(s,maxMetrics,maxSql,external,signal,trace){
 function chat48Sources(s){
  const result=[...s.evidence];
  if(s.metrics.length){const joined=v46Reconcile(s.metrics);if(joined.length)result.push(chat48Source('E800','კორელაცია · რაოდენობების თანხვედრა (ფილტრები დამატებით შესამოწმებელია)',JSON.stringify(joined)));}
- result.push(chat48Source('E900','კვლევის დრო და შეზღუდვები',[chat48Range(s),'დადასტურებული Query: '+s.metrics.length,'ცარიელი დადასტურებული Query: '+s.metrics.filter(m=>m.data.resultStatus==='empty').length,'დარჩენილი Query კანდიდატები: '+s.targets.filter(t=>t.state!=='verified').length,...s.gaps.slice(0,12),...(s.profile?['V5 დაფარვა: '+(noc5Coverage(s.targets,s.profile).covered.join(', ')||'არცერთი'),'V5 გადასამოწმებელია: '+(noc5Coverage(s.targets,s.profile).missing.join(', ')||'არცერთი')]:[]),s.targets.some(t=>t.sql&&t.state!=='verified')?'SQL არ შესრულებულა ავტომატურად; საჭიროა ერთჯერადი ავტორიზაცია.':'','დაუდასტურებელი მიზეზი, გავლენა და აღდგენა არ უნდა გამოცხადდეს დადასტურებულად.'].filter(Boolean).join('\n')));
+ result.push(chat48Source('E900','კვლევის დრო და შეზღუდვები',[chat48Range(s),'დადასტურებული Query: '+s.metrics.length,'ცარიელი დადასტურებული Query: '+s.metrics.filter(m=>m.data.resultStatus==='empty').length,'დარჩენილი Query კანდიდატები: '+s.targets.filter(t=>t.state!=='verified').length,...s.gaps.slice(0,12),...(s.profile?['V5 დაფარვა: '+(noc5Coverage(s.targets,s.profile).covered.join(', ')||'არცერთი'),'V5 გადასამოწმებელია: '+(noc5Coverage(s.targets,s.profile).missing.join(', ')||'არცერთი')]:[]),s.targets.some(t=>t.sql&&t.state!=='verified')?'დარჩენილი SQL არ დადასტურებულა · შეამოწმე სესიის ფარგლები ან ერთჯერადი ავტორიზაცია.':'','დაუდასტურებელი მიზეზი, გავლენა და აღდგენა არ უნდა გამოცხადდეს დადასტურებულად.'].filter(Boolean).join('\n')));
  return [...result.filter(e=>!['E800','E900'].includes(e.id)).slice(0,17),...result.filter(e=>['E800','E900'].includes(e.id)),...s.knowledge.slice(0,5)].slice(0,24);
 }
 // V4.8.1: concise source-grounded analysis even when an external model is unavailable.
@@ -2673,7 +2694,7 @@ function chat48ReviewPanel(chatId){
  const remaining=s.targets.filter(t=>t.state!=='verified');
  const kindOrder={aggregate:0,detail:1,rate:2,count:3,other:4};const sql=remaining.filter(t=>t.sql).sort((a,b)=>Number(b.state==='staged')-Number(a.state==='staged')||kindOrder[noc51SqlKind(a)]-kindOrder[noc51SqlKind(b)]);
  const other=remaining.filter(t=>!t.sql);
- const panel=node('details',{class:'card'},node('summary',{},'დამატებითი Query-ები / SQL ავტორიზაცია · '+remaining.length),node('p',{class:'muted'},'SQL-ისთვის: Bridge Options → AI-requested query review → Refresh AI requests → Review → Approve + Authorize once → შესრულება. თითოეული Query ცალკე დადასტურდება.'));
+ const panel=node('details',{class:'card'},node('summary',{},'დამატებითი Query-ები / SQL ავტორიზაცია · '+remaining.length),node('p',{class:'muted'},'Bridge Options → Approve saved metric → Chat SQL session. აირჩიე Query-ები ერთხელ, ჩატში მონიშნე „SQL სესია“ და მომწერე „გააგრძელე მიმდინარე კვლევა“. სესიის გარეშე მოქმედებს ერთჯერადი ავტორიზაცია.'));
  panel.open=sql.length>0;
  const sqlGroup=node('section',{},node('h3',{},'SQL Query-ები ('+sql.length+')'));
  const otherGroup=node('details',{},node('summary',{},'სხვა მეტრიკები ('+other.length+')'));
@@ -2686,7 +2707,7 @@ function chat48ReviewPanel(chatId){
  if(secs){c.attempted=false;c.retryAt=Date.now()+secs*1000;explanation+='\nRate limit: დაელოდე '+secs+' წამს. '+(c.sql?'SQL-ისთვის ხელახლა მიიღე ერთჯერადი ავტორიზაცია.':'შემდეგ გაიმეორე მოთხოვნა.');trace.push('V5.2 rate limit · retry after '+secs+'s · no automatic manual replay');}
  else if(noc51NeedsReview(e)){try{const changed=await noc51RefreshReview(s,c,AbortSignal.any([controller.signal,AbortSignal.timeout(85000)]));explanation+='\n'+(changed?'Query-ის fingerprint შეიცვალა.':'Query-ის ავტორიზაცია საჭიროებს განახლებას.')+' ახალი მოთხოვნა მომზადდა Bridge-ში. განიხილე ზუსტი Query, დაამტკიცე და SQL-ისთვის აიღე ერთჯერადი ავტორიზაცია. შემდეგ დააჭირე შესრულებას.';trace.push('V5.2 refreshed review · NOT executed');}catch(x){explanation+='\nხელახალი განხილვის მომზადება ვერ მოხერხდა: '+clean(x.message,180);}}
  r={answer:explanation,sources:[],meta:'V5.2'};}finally{try{if(!locked)await commit(st=>{const ch=st.chats.find(x=>x.id===chatId&&x.platform===s.scope);if(ch&&r){ch.messages.push(message('assistant',r.answer,r.meta,r.sources,trace));ch.messages=ch.messages.slice(-98);ch.updated=time();}});}finally{pending=null;if(!locked)render();}}}));
-  const countdown=node('p',{class:'muted',role:'status'});stage.disabled=execute.disabled=!!pending||(c.retryAt||0)>Date.now();(c.sql?sqlGroup:otherGroup).append(card(node('strong',{},c.label),node('p',{class:'muted'},c.state+(c.reviewChanged?' · შეცვლილი fingerprint — ახალი ავტორიზაცია':'')+' · '+(c.sql?'SQL · one-time approval':'Saved metric')+' · '+c.uid+' / '+c.panel+' / '+c.ref),countdown,row(stage,execute)));
+  const countdown=node('p',{class:'muted',role:'status'});stage.disabled=execute.disabled=!!pending||(c.retryAt||0)>Date.now();(c.sql?sqlGroup:otherGroup).append(card(node('strong',{},c.label),node('p',{class:'muted'},c.state+(c.reviewChanged?' · შეცვლილი fingerprint — ახალი ავტორიზაცია':'')+' · '+(c.sql?'SQL · session / one-time approval':'Saved metric')+' · '+c.uid+' / '+c.panel+' / '+c.ref),countdown,row(stage,execute)));
   if((c.retryAt||0)>Date.now()){const update=()=>{const seconds=Math.max(0,Math.ceil((c.retryAt-Date.now())/1000));countdown.hidden=!seconds;countdown.textContent=seconds?'Rate limit · '+seconds+'s · '+(c.sql?'დაელოდე და ხელახლა მიიღე SQL ავტორიზაცია':'დაელოდე მოთხოვნის განახლებას'):'';stage.disabled=execute.disabled=!!pending||!!seconds;if(seconds&&countdown.isConnected)setTimeout(update,1000);};setTimeout(update,0);}else countdown.hidden=true;
  }
  return panel;
@@ -5051,7 +5072,7 @@ function backupTool(workspace){
 async function lockVault(){
  agent45Controller?.abort();v46Controller?.abort();v47Stop();auto47RefineController?.abort();
  if(!vaultKey)return;
- pending?.controller.abort();stopIncidentView?.();incidentDetailSeed=null;await saving;
+ sql55Enabled.clear();pending?.controller.abort();stopIncidentView?.();incidentDetailSeed=null;await saving;
  for(const provider of Object.keys(credentials))credentials[provider]='';
  geminiCatalogKey='';models.gemini=[];
  chat48Sessions.clear();chat48AIConsent=false;vaultKey=null;locked=true;state=empty();indexes.clear();clearRetrievalWorker();live.clear();monitoring.clear();selectedChat='';draft='';attachmentEvidence=null;
